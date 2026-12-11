@@ -1,10 +1,9 @@
 /**
- * Integración nativa con Telegram Mini Apps SDK + fallback inteligente para probar en navegador PC.
+ * Integración nativa con Telegram Mini Apps SDK + enrutamiento de deep links (?startapp=) de F3nix Hub.
  */
 
 const tg = window.Telegram?.WebApp || null;
 
-// ID único por pestaña en modo desarrollo para poder abrir 2 pestañas y probar multijugador real en localhost
 function getOrCreateDevUserId() {
   let id = sessionStorage.getItem('trivia_dev_uid');
   if (!id) {
@@ -36,6 +35,13 @@ export function initTelegramApp({ onBack } = {}) {
   }
 }
 
+export function setTelegramThemeColor(hex = '#070B14') {
+  try {
+    if (tg && typeof tg.setHeaderColor === 'function') tg.setHeaderColor(hex);
+    if (tg && typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(hex);
+  } catch {}
+}
+
 export function setBackButtonVisible(visible) {
   try {
     if (!tg?.BackButton) return;
@@ -57,21 +63,63 @@ export function triggerHaptic(style = 'light') {
   } catch {}
 }
 
+/**
+ * Parsea ?startapp= de Telegram y query params de navegador para abrir directo la app/sala correcta.
+ * Soporta 100% compatibilidad retroactiva con room_XXXXXX de Trivia Arena IA.
+ */
+export function parseInitialRoute() {
+  const unsafe = tg?.initDataUnsafe || {};
+  const urlParams = new URLSearchParams(window.location.search);
+
+  const rawStart =
+    unsafe.start_param ||
+    urlParams.get('tgWebAppStartParam') ||
+    urlParams.get('startapp') ||
+    '';
+
+  if (urlParams.get('room')) {
+    return { app: 'trivia', param: urlParams.get('room').toUpperCase() };
+  }
+  if (urlParams.get('quorum')) {
+    return { app: 'quorum', param: urlParams.get('quorum').toUpperCase() };
+  }
+  if (urlParams.get('app')) {
+    const a = urlParams.get('app').toLowerCase();
+    if (['hub', 'trivia', 'runner', 'quorum', 'escudo'].includes(a)) {
+      return { app: a, param: urlParams.get('code') || null };
+    }
+  }
+
+  if (rawStart) {
+    const lower = rawStart.toLowerCase();
+    if (lower.startsWith('room_')) {
+      return { app: 'trivia', param: rawStart.slice(5).toUpperCase() };
+    }
+    if (lower.startsWith('trivia_')) {
+      return { app: 'trivia', param: rawStart.slice(7).toUpperCase() };
+    }
+    if (lower === 'trivia') return { app: 'trivia', param: null };
+    if (lower === 'runner' || lower.startsWith('runner_')) return { app: 'runner', param: null };
+    if (lower.startsWith('quorum_')) {
+      return { app: 'quorum', param: rawStart.slice(7).toUpperCase() };
+    }
+    if (lower === 'quorum') return { app: 'quorum', param: null };
+    if (lower === 'escudo') return { app: 'escudo', param: null };
+    if (lower === 'hub') return { app: 'hub', param: null };
+    // Compatibilidad con códigos cortos directos de salas Trivia
+    if (/^[a-zA-Z0-9_-]{4,16}$/.test(rawStart)) {
+      return { app: 'trivia', param: rawStart.toUpperCase() };
+    }
+  }
+
+  return { app: 'hub', param: null };
+}
+
 export function getTelegramContext() {
   const initData = tg?.initData || '';
   const unsafe = tg?.initDataUnsafe || {};
   const urlParams = new URLSearchParams(window.location.search);
-
-  // Soporta tanto `?startapp=room_ABCDEF` de Telegram como `?room=ABCDEF` en navegador
-  const rawStartParam = unsafe.start_param || urlParams.get('tgWebAppStartParam') || urlParams.get('startapp') || '';
-  let initialRoomCode = urlParams.get('room') || '';
-  if (!initialRoomCode && rawStartParam) {
-    if (rawStartParam.toLowerCase().startsWith('room_')) {
-      initialRoomCode = rawStartParam.slice(5);
-    } else if (/^[a-zA-Z0-9_-]{4,16}$/.test(rawStartParam)) {
-      initialRoomCode = rawStartParam;
-    }
-  }
+  const initialRoute = parseInitialRoute();
 
   return {
     isInsideTelegram: Boolean(initData),
@@ -89,32 +137,52 @@ export function getTelegramContext() {
         },
     chatTitle: unsafe.chat?.title || null,
     chatInstance: unsafe.chat_instance || urlParams.get('chat') || null,
-    initialRoomCode: initialRoomCode ? initialRoomCode.toUpperCase() : null,
+    initialRoute,
   };
 }
 
-export function buildRoomShareUrl({ roomCode, botUsername, appShortName }) {
+export function buildAppShareUrl({ startParam = '', botUsername = '', appShortName = 'jugar', fallbackQuery = null }) {
   if (botUsername) {
     const cleanBot = botUsername.replace(/^@/, '');
     const shortName = appShortName || 'jugar';
-    return `https://t.me/${cleanBot}/${shortName}?startapp=room_${roomCode}`;
+    const base = `https://t.me/${cleanBot}/${shortName}`;
+    return startParam ? `${base}?startapp=${encodeURIComponent(startParam)}` : base;
   }
   const url = new URL(window.location.href);
   url.search = '';
-  url.searchParams.set('room', roomCode);
+  if (fallbackQuery) {
+    Object.entries(fallbackQuery).forEach(([k, v]) => {
+      if (v) url.searchParams.set(k, v);
+    });
+  } else if (startParam) {
+    url.searchParams.set('startapp', startParam);
+  }
   return url.toString();
+}
+
+export function buildRoomShareUrl({ roomCode, botUsername, appShortName }) {
+  return buildAppShareUrl({
+    startParam: `room_${roomCode}`,
+    botUsername,
+    appShortName,
+    fallbackQuery: { room: roomCode },
+  });
+}
+
+export function openExternalTelegramLink(url) {
+  if (tg && typeof tg.openTelegramLink === 'function' && /^https:\/\/t\.me\//i.test(url)) {
+    try {
+      tg.openTelegramLink(url);
+      return true;
+    } catch {}
+  }
+  window.open(url, '_blank', 'noopener');
+  return false;
 }
 
 export function shareViaTelegram({ shareUrl, text }) {
   const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
-  if (tg && typeof tg.openTelegramLink === 'function') {
-    try {
-      tg.openTelegramLink(tgShareLink);
-      return true;
-    } catch {}
-  }
-  window.open(tgShareLink, '_blank', 'noopener');
-  return false;
+  return openExternalTelegramLink(tgShareLink);
 }
 
 export function openStarsInvoice(invoiceUrl) {

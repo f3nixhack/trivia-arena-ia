@@ -1,22 +1,53 @@
 /**
- * Capa de persistencia dual:
- * - Producción ($0): Supabase Postgres vía REST API (0 dependencias, 100% compatible Cloudflare Workers)
- * - Desarrollo local sin configurar Supabase: Store en memoria persistente durante `npm run dev`
+ * Capa de persistencia dual de F3nix Hub:
+ * - Producción ($0): Supabase Postgres vía REST API (0 dependencias, Cloudflare Workers)
+ * - Desarrollo local sin Supabase: Store en memoria durante `npm run dev`
  */
 
 const FREE_DAILY_CREATIONS = 3;
+const FREE_DAILY_ESCUDO_SCANS = 3;
 export const MAX_DAILY_ADS = 6;
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+export const LAB_IDEAS = [
+  {
+    id: 'chamuyo',
+    title: '¿Real o Chamuyo?',
+    category: 'Noticias · Juego',
+    badge: '🗞️ Diario',
+    description: 'Deslizá 10 titulares del día: mitad noticias reales bizarras, mitad chamuyo de IA.',
+  },
+  {
+    id: 'impostor',
+    title: 'Impostor en el Grupo',
+    category: 'Party Game',
+    badge: '🕵️ 3–12 jugadores',
+    description: 'Todos reciben la misma palabra secreta menos 1 impostor. Chamuyá y sobreviví la votación.',
+  },
+  {
+    id: 'palabra',
+    title: 'Palabra Secreta 1v1',
+    category: 'Puzzle Diario',
+    badge: '🔤 Racha',
+    description: 'Una palabra diaria en español compartible sin spoilers + duelos directos contra amigos.',
+  },
+];
+
+export const RUNNER_SKINS = {
+  cyan: { id: 'cyan', name: 'Cian Neón', priceCoins: 0, proOnly: false, primary: '#22D3EE', glow: '#2AABEE' },
+  magenta: { id: 'magenta', name: 'Synth Magenta', priceCoins: 150, proOnly: false, primary: '#F472B6', glow: '#EC4899' },
+  matrix: { id: 'matrix', name: 'Esmeralda Cyber', priceCoins: 250, proOnly: false, primary: '#34D399', glow: '#10B981' },
+  gold: { id: 'gold', name: 'Fénix Dorado', priceCoins: 450, proOnly: false, primary: '#FBBF24', glow: '#F59E0B' },
+};
+
 export function getTodayDateKey() {
-  // Fecha diaria en UTC-3 (Argentina / LATAM sur) para que el Reto Diario cambie a medianoche local
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
 }
 
 export function getWeekStartIso() {
   const now = new Date();
-  const day = now.getUTCDay() || 7; // Lunes = 1 ... Domingo = 7
+  const day = now.getUTCDay() || 7;
   const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day + 1));
   return monday.toISOString();
 }
@@ -40,12 +71,23 @@ function getMemoryStore() {
     globalThis.__TRIVIA_ARENA_MEM_STORE__ = {
       users: new Map(),
       rooms: new Map(),
-      scores: [], // { room_code, user_id, player_name, avatar_initial, score, correct_count, total_questions, avg_time, max_streak, chat_instance, is_pro, created_at }
+      scores: [],
       topicCache: new Map(),
       payments: [],
+      labVotes: [],
+      escudoScans: [],
+      quorumEvents: new Map(),
+      quorumMembers: [],
+      runnerRuns: [],
     };
   }
-  return globalThis.__TRIVIA_ARENA_MEM_STORE__;
+  const m = globalThis.__TRIVIA_ARENA_MEM_STORE__;
+  if (!m.labVotes) m.labVotes = [];
+  if (!m.escudoScans) m.escudoScans = [];
+  if (!m.quorumEvents) m.quorumEvents = new Map();
+  if (!m.quorumMembers) m.quorumMembers = [];
+  if (!m.runnerRuns) m.runnerRuns = [];
+  return m;
 }
 
 async function sbFetch(env, path, { method = 'GET', body = null, prefer = null } = {}) {
@@ -66,7 +108,7 @@ async function sbFetch(env, path, { method = 'GET', body = null, prefer = null }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Supabase ${method} ${path} -> ${res.status}: ${errText.slice(0, 220)}`);
+    throw new Error(`Supabase ${method} ${path} -> ${res.status}: ${errText.slice(0, 240)}`);
   }
 
   if (res.status === 204) return null;
@@ -80,9 +122,14 @@ function checkIsPro(user) {
 }
 
 export function formatPublicProfile(user) {
+  const today = getTodayDateKey();
   const isPro = checkIsPro(user);
   const dailyLimit = isPro ? 999 : (user.daily_creations_limit || FREE_DAILY_CREATIONS);
   const used = user.daily_creations_used || 0;
+  const escudoLimit = isPro ? 999 : (user.escudo_scans_limit || FREE_DAILY_ESCUDO_SCANS);
+  const escudoUsed = user.escudo_scans_used || 0;
+  const missionToday = user.daily_mission_date === today;
+
   return {
     id: user.telegram_id,
     firstName: user.first_name,
@@ -90,11 +137,16 @@ export function formatPublicProfile(user) {
     isPro,
     proUntil: user.pro_until || null,
     xp: user.xp || 0,
+    level: 1 + Math.floor((user.xp || 0) / 500),
+    coins: user.coins ?? 50,
     dailyStreak: user.daily_streak || 0,
     lastDailyDate: user.last_daily_date || null,
     dailyCreationsUsed: used,
     dailyCreationsLimit: dailyLimit,
     dailyCreationsRemaining: isPro ? 999 : Math.max(0, dailyLimit - used),
+    escudoScansUsed: escudoUsed,
+    escudoScansLimit: escudoLimit,
+    escudoScansRemaining: isPro ? 999 : Math.max(0, escudoLimit - escudoUsed),
     adsWatchedToday: user.ads_watched_today || 0,
     maxDailyAds: MAX_DAILY_ADS,
     powerups: {
@@ -102,7 +154,20 @@ export function formatPublicProfile(user) {
       extraTime: user.powerup_time ?? 1,
       doublePoints: user.powerup_x2 ?? 1,
     },
-    titleBadge: user.title_badge || (isPro ? 'Arena PRO' : null),
+    runnerSkin: user.runner_skin || 'cyan',
+    runnerBestDistance: user.runner_best_distance || 0,
+    dailyMission: {
+      date: today,
+      triviaDone: missionToday ? Boolean(user.daily_mission_trivia) : false,
+      runnerDone: missionToday ? Boolean(user.daily_mission_runner) : false,
+      claimed: missionToday ? Boolean(user.daily_mission_claimed) : false,
+      reward: 150,
+    },
+    community: {
+      channelClaimed: Boolean(user.claimed_community_channel),
+      groupClaimed: Boolean(user.claimed_community_group),
+    },
+    titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }
 
@@ -122,15 +187,26 @@ export function createStore(env) {
           username: tgUser.username,
           photo_url: tgUser.photoUrl,
           xp: 0,
+          coins: 50,
           daily_streak: 0,
           last_daily_date: null,
           last_reset_date: today,
           daily_creations_used: 0,
           daily_creations_limit: FREE_DAILY_CREATIONS,
+          escudo_scans_used: 0,
+          escudo_scans_limit: FREE_DAILY_ESCUDO_SCANS,
           ads_watched_today: 0,
           powerup_5050: 2,
           powerup_time: 2,
           powerup_x2: 1,
+          runner_skin: 'cyan',
+          runner_best_distance: 0,
+          claimed_community_channel: false,
+          claimed_community_group: false,
+          daily_mission_date: today,
+          daily_mission_trivia: false,
+          daily_mission_runner: false,
+          daily_mission_claimed: false,
           pro_until: null,
           title_badge: null,
           created_at: new Date().toISOString(),
@@ -143,8 +219,13 @@ export function createStore(env) {
           user.last_reset_date = today;
           user.daily_creations_used = 0;
           user.daily_creations_limit = FREE_DAILY_CREATIONS;
+          user.escudo_scans_used = 0;
+          user.escudo_scans_limit = FREE_DAILY_ESCUDO_SCANS;
           user.ads_watched_today = 0;
-          // Recarga gratuita diaria mínima de 1 comodín de cada tipo básico
+          user.daily_mission_date = today;
+          user.daily_mission_trivia = false;
+          user.daily_mission_runner = false;
+          user.daily_mission_claimed = false;
           user.powerup_5050 = Math.max(user.powerup_5050, checkIsPro(user) ? 3 : 1);
           user.powerup_time = Math.max(user.powerup_time, checkIsPro(user) ? 3 : 1);
         }
@@ -152,7 +233,6 @@ export function createStore(env) {
       return user;
     }
 
-    // Supabase
     const rows = await sbFetch(env, `users?telegram_id=eq.${encodeURIComponent(tgUser.id)}&select=*`);
     let user = rows?.[0];
 
@@ -165,13 +245,17 @@ export function createStore(env) {
           first_name: tgUser.firstName,
           username: tgUser.username,
           photo_url: tgUser.photoUrl,
+          coins: 50,
           last_reset_date: today,
           daily_creations_used: 0,
           daily_creations_limit: FREE_DAILY_CREATIONS,
+          escudo_scans_used: 0,
+          escudo_scans_limit: FREE_DAILY_ESCUDO_SCANS,
           ads_watched_today: 0,
           powerup_5050: 2,
           powerup_time: 2,
           powerup_x2: 1,
+          daily_mission_date: today,
         },
       });
       return created[0];
@@ -185,7 +269,13 @@ export function createStore(env) {
       updates.last_reset_date = today;
       updates.daily_creations_used = 0;
       updates.daily_creations_limit = FREE_DAILY_CREATIONS;
+      updates.escudo_scans_used = 0;
+      updates.escudo_scans_limit = FREE_DAILY_ESCUDO_SCANS;
       updates.ads_watched_today = 0;
+      updates.daily_mission_date = today;
+      updates.daily_mission_trivia = false;
+      updates.daily_mission_runner = false;
+      updates.daily_mission_claimed = false;
       updates.powerup_5050 = Math.max(user.powerup_5050 || 0, checkIsPro(user) ? 3 : 1);
       updates.powerup_time = Math.max(user.powerup_time || 0, checkIsPro(user) ? 3 : 1);
     }
@@ -219,12 +309,103 @@ export function createStore(env) {
     return patched?.[0] || null;
   }
 
+  async function getGlobalRanking(limit = 15) {
+    if (!useSupabase) {
+      return [...getMemoryStore().users.values()]
+        .sort((a, b) => (b.xp || 0) - (a.xp || 0))
+        .slice(0, limit)
+        .map((u) => ({
+          userId: u.telegram_id,
+          name: u.first_name,
+          xp: u.xp || 0,
+          level: 1 + Math.floor((u.xp || 0) / 500),
+          coins: u.coins ?? 50,
+          isPro: checkIsPro(u),
+        }));
+    }
+
+    const rows =
+      (await sbFetch(
+        env,
+        `users?select=telegram_id,first_name,xp,coins,pro_until&order=xp.desc&limit=${limit}`
+      )) || [];
+    return rows.map((u) => ({
+      userId: u.telegram_id,
+      name: u.first_name,
+      xp: u.xp || 0,
+      level: 1 + Math.floor((u.xp || 0) / 500),
+      coins: u.coins ?? 50,
+      isPro: checkIsPro(u),
+    }));
+  }
+
+  // ---- LABORATORIO (VOTACIONES) ----
+  async function getLabVotesSummary(userId) {
+    let rows = [];
+    if (!useSupabase) {
+      rows = getMemoryStore().labVotes;
+    } else {
+      rows = (await sbFetch(env, 'lab_votes?select=user_id,idea_id&limit=5000')) || [];
+    }
+
+    const counts = new Map();
+    const myVotes = new Set();
+    for (const r of rows) {
+      counts.set(r.idea_id, (counts.get(r.idea_id) || 0) + 1);
+      if (r.user_id === userId) myVotes.add(r.idea_id);
+    }
+
+    return LAB_IDEAS.map((idea) => ({
+      ...idea,
+      votes: counts.get(idea.id) || 0,
+      votedByMe: myVotes.has(idea.id),
+    })).sort((a, b) => b.votes - a.votes);
+  }
+
+  async function toggleLabVote(userId, ideaId) {
+    if (!LAB_IDEAS.some((i) => i.id === ideaId)) return null;
+
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.labVotes.findIndex((v) => v.user_id === userId && v.idea_id === ideaId);
+      let voted = false;
+      if (idx >= 0) {
+        mem.labVotes.splice(idx, 1);
+      } else {
+        mem.labVotes.push({ user_id: userId, idea_id: ideaId, created_at: new Date().toISOString() });
+        voted = true;
+      }
+      return { voted, ideas: await getLabVotesSummary(userId) };
+    }
+
+    const existing = await sbFetch(
+      env,
+      `lab_votes?user_id=eq.${encodeURIComponent(userId)}&idea_id=eq.${encodeURIComponent(ideaId)}&select=id&limit=1`
+    );
+
+    let voted = false;
+    if (existing && existing.length > 0) {
+      await sbFetch(
+        env,
+        `lab_votes?user_id=eq.${encodeURIComponent(userId)}&idea_id=eq.${encodeURIComponent(ideaId)}`,
+        { method: 'DELETE' }
+      );
+    } else {
+      await sbFetch(env, 'lab_votes', {
+        method: 'POST',
+        body: { user_id: userId, idea_id: ideaId },
+      });
+      voted = true;
+    }
+    return { voted, ideas: await getLabVotesSummary(userId) };
+  }
+
+  // ---- TRIVIA ARENA IA ----
   async function getCachedTopic(topicKey, difficulty, questionCount) {
     const cacheKey = `${topicKey}::${difficulty}::${questionCount}`;
     if (!useSupabase) {
       const entry = getMemoryStore().topicCache.get(cacheKey);
-      if (!entry) return null;
-      if (Date.now() - entry.createdAt > 7 * 86400 * 1000) return null;
+      if (!entry || Date.now() - entry.createdAt > 7 * 86400 * 1000) return null;
       return entry.questions;
     }
 
@@ -233,22 +414,16 @@ export function createStore(env) {
       `topic_cache?cache_key=eq.${encodeURIComponent(cacheKey)}&select=questions,created_at&limit=1`
     );
     const row = rows?.[0];
-    if (!row) return null;
-    const ageMs = Date.now() - new Date(row.created_at).getTime();
-    if (ageMs > 7 * 86400 * 1000) return null;
+    if (!row || Date.now() - new Date(row.created_at).getTime() > 7 * 86400 * 1000) return null;
     return row.questions;
   }
 
   async function saveCachedTopic(topicKey, difficulty, questionCount, topicLabel, questions) {
     const cacheKey = `${topicKey}::${difficulty}::${questionCount}`;
     if (!useSupabase) {
-      getMemoryStore().topicCache.set(cacheKey, {
-        questions,
-        createdAt: Date.now(),
-      });
+      getMemoryStore().topicCache.set(cacheKey, { questions, createdAt: Date.now() });
       return;
     }
-
     await sbFetch(env, 'topic_cache?on_conflict=cache_key', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates',
@@ -263,27 +438,25 @@ export function createStore(env) {
     }).catch(() => {});
   }
 
-  async function createRoom({ code, topic, difficulty, mode, questions, creatorId, creatorName, chatInstance, isDaily = false, dailyDate = null, source = 'ai' }) {
+  async function createRoom(params) {
     const record = {
-      code,
-      topic,
-      difficulty,
-      mode,
-      questions,
-      creator_id: creatorId,
-      creator_name: creatorName,
-      chat_instance: chatInstance || null,
-      is_daily: isDaily,
-      daily_date: dailyDate,
-      source,
+      code: params.code,
+      topic: params.topic,
+      difficulty: params.difficulty,
+      mode: params.mode,
+      questions: params.questions,
+      creator_id: params.creatorId,
+      creator_name: params.creatorName,
+      chat_instance: params.chatInstance || null,
+      is_daily: Boolean(params.isDaily),
+      daily_date: params.dailyDate || null,
+      source: params.source || 'ai',
       created_at: new Date().toISOString(),
     };
-
     if (!useSupabase) {
-      getMemoryStore().rooms.set(code, record);
+      getMemoryStore().rooms.set(record.code, record);
       return record;
     }
-
     const rows = await sbFetch(env, 'rooms', {
       method: 'POST',
       prefer: 'return=representation',
@@ -295,11 +468,7 @@ export function createStore(env) {
   async function getRoomByCode(code) {
     const cleanCode = String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (!cleanCode) return null;
-
-    if (!useSupabase) {
-      return getMemoryStore().rooms.get(cleanCode) || null;
-    }
-
+    if (!useSupabase) return getMemoryStore().rooms.get(cleanCode) || null;
     const rows = await sbFetch(env, `rooms?code=eq.${encodeURIComponent(cleanCode)}&select=*&limit=1`);
     return rows?.[0] || null;
   }
@@ -312,24 +481,19 @@ export function createStore(env) {
         .sort((a, b) => b.score - a.score || a.avg_time - b.avg_time)
         .slice(0, 50);
     }
-
-    const rows = await sbFetch(
-      env,
-      `room_scores?room_code=eq.${encodeURIComponent(cleanCode)}&select=*&order=score.desc,avg_time.asc&limit=50`
+    return (
+      (await sbFetch(
+        env,
+        `room_scores?room_code=eq.${encodeURIComponent(cleanCode)}&select=*&order=score.desc,avg_time.asc&limit=50`
+      )) || []
     );
-    return rows || [];
   }
 
   async function getUserRoomScore(roomCode, userId) {
     const cleanCode = String(roomCode || '').toUpperCase();
     if (!useSupabase) {
-      return (
-        getMemoryStore().scores.find(
-          (s) => s.room_code === cleanCode && s.user_id === userId
-        ) || null
-      );
+      return getMemoryStore().scores.find((s) => s.room_code === cleanCode && s.user_id === userId) || null;
     }
-
     const rows = await sbFetch(
       env,
       `room_scores?room_code=eq.${encodeURIComponent(cleanCode)}&user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`
@@ -344,7 +508,6 @@ export function createStore(env) {
         (s) => s.room_code === scoreRecord.room_code && s.user_id === scoreRecord.user_id
       );
       if (idx >= 0) {
-        // Solo sobrescribir si es revancha permitida y supera puntaje anterior
         if (scoreRecord.score > mem.scores[idx].score) {
           mem.scores[idx] = { ...mem.scores[idx], ...scoreRecord };
         }
@@ -353,7 +516,6 @@ export function createStore(env) {
       mem.scores.push(scoreRecord);
       return scoreRecord;
     }
-
     const rows = await sbFetch(env, 'room_scores?on_conflict=room_code,user_id', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates,return=representation',
@@ -365,7 +527,6 @@ export function createStore(env) {
   async function getGroupWeeklyLeague(chatInstance) {
     if (!chatInstance) return [];
     const weekStart = getWeekStartIso();
-
     let scores = [];
     if (!useSupabase) {
       scores = getMemoryStore().scores.filter(
@@ -379,7 +540,6 @@ export function createStore(env) {
         )) || [];
     }
 
-    // Agregar por jugador en la semana
     const map = new Map();
     for (const s of scores) {
       const prev = map.get(s.user_id) || {
@@ -396,11 +556,211 @@ export function createStore(env) {
       map.set(s.user_id, prev);
     }
 
-    return [...map.values()]
-      .sort((a, b) => b.totalScore - a.totalScore)
-      .slice(0, 15);
+    return [...map.values()].sort((a, b) => b.totalScore - a.totalScore).slice(0, 15);
   }
 
+  // ---- ESCUDO CHAT ----
+  async function saveEscudoScan(entry) {
+    const record = {
+      user_id: entry.userId,
+      input_preview: entry.inputPreview,
+      verdict: entry.verdict,
+      risk_score: entry.riskScore,
+      summary: entry.summary,
+      red_flags: entry.redFlags || [],
+      created_at: new Date().toISOString(),
+    };
+    if (!useSupabase) {
+      getMemoryStore().escudoScans.unshift(record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'escudo_scans', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  async function getUserEscudoHistory(userId, limit = 6) {
+    if (!useSupabase) {
+      return getMemoryStore().escudoScans.filter((s) => s.user_id === userId).slice(0, limit);
+    }
+    return (
+      (await sbFetch(
+        env,
+        `escudo_scans?user_id=eq.${encodeURIComponent(userId)}&select=*&order=created_at.desc&limit=${limit}`
+      )) || []
+    );
+  }
+
+  // ---- QUÓRUM EXPRESS ----
+  async function createQuorumEvent(ev) {
+    const record = {
+      code: ev.code,
+      title: ev.title,
+      category: ev.category || 'futbol',
+      event_date: ev.eventDate || '',
+      location: ev.location || '',
+      max_spots: ev.maxSpots || 10,
+      total_cost: ev.totalCost || 0,
+      currency: ev.currency || '$',
+      payment_alias: ev.paymentAlias || '',
+      creator_id: ev.creatorId,
+      creator_name: ev.creatorName,
+      chat_instance: ev.chatInstance || null,
+      created_at: new Date().toISOString(),
+    };
+    if (!useSupabase) {
+      getMemoryStore().quorumEvents.set(record.code, record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'quorum_events', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  async function getQuorumEvent(code) {
+    const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!clean) return null;
+    if (!useSupabase) return getMemoryStore().quorumEvents.get(clean) || null;
+    const rows = await sbFetch(env, `quorum_events?code=eq.${encodeURIComponent(clean)}&select=*&limit=1`);
+    return rows?.[0] || null;
+  }
+
+  async function getQuorumMembers(eventCode) {
+    const clean = String(eventCode || '').toUpperCase();
+    if (!useSupabase) {
+      return getMemoryStore()
+        .quorumMembers.filter((m) => m.event_code === clean)
+        .sort((a, b) => a.joined_at.localeCompare(b.joined_at));
+    }
+    return (
+      (await sbFetch(
+        env,
+        `quorum_members?event_code=eq.${encodeURIComponent(clean)}&select=*&order=joined_at.asc&limit=100`
+      )) || []
+    );
+  }
+
+  async function upsertQuorumMember(row) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.quorumMembers.findIndex(
+        (m) => m.event_code === row.event_code && m.user_id === row.user_id
+      );
+      if (idx >= 0) {
+        mem.quorumMembers[idx] = { ...mem.quorumMembers[idx], ...row };
+        return mem.quorumMembers[idx];
+      }
+      const created = { ...row, joined_at: row.joined_at || new Date().toISOString() };
+      mem.quorumMembers.push(created);
+      return created;
+    }
+    const rows = await sbFetch(env, 'quorum_members?on_conflict=event_code,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: row,
+    });
+    return rows?.[0] || row;
+  }
+
+  async function listRecentQuorumEvents(chatInstance, userId) {
+    if (!useSupabase) {
+      return [...getMemoryStore().quorumEvents.values()]
+        .filter((e) => (chatInstance && e.chat_instance === chatInstance) || e.creator_id === userId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 6);
+    }
+    const filter = chatInstance
+      ? `or=(chat_instance.eq.${encodeURIComponent(chatInstance)},creator_id.eq.${encodeURIComponent(userId)})`
+      : `creator_id=eq.${encodeURIComponent(userId)}`;
+    return (
+      (await sbFetch(env, `quorum_events?${filter}&select=*&order=created_at.desc&limit=6`)) || []
+    );
+  }
+
+  // ---- ROOF RUNNER ----
+  async function getRunnerRuns(dayKey, chatInstance) {
+    let rows = [];
+    if (!useSupabase) {
+      rows = getMemoryStore()
+        .runnerRuns.filter((r) => r.day_key === dayKey)
+        .sort((a, b) => b.distance - a.distance);
+    } else {
+      rows =
+        (await sbFetch(
+          env,
+          `runner_runs?day_key=eq.${encodeURIComponent(dayKey)}&select=*&order=distance.desc&limit=30`
+        )) || [];
+    }
+
+    // Priorizar fantasmas del mismo grupo si existen
+    const groupFirst = chatInstance
+      ? [
+          ...rows.filter((r) => r.chat_instance === chatInstance),
+          ...rows.filter((r) => r.chat_instance !== chatInstance),
+        ]
+      : rows;
+
+    return {
+      leaderboard: rows.slice(0, 15).map((r) => ({
+        userId: r.user_id,
+        playerName: r.player_name,
+        avatarInitial: r.avatar_initial,
+        skin: r.skin || 'cyan',
+        distance: Number(r.distance || 0),
+        isPro: Boolean(r.is_pro),
+      })),
+      ghosts: groupFirst.slice(0, 5).map((r) => ({
+        userId: r.user_id,
+        playerName: r.player_name,
+        avatarInitial: r.avatar_initial,
+        skin: r.skin || 'cyan',
+        distance: Number(r.distance || 0),
+        events: Array.isArray(r.ghost_events) ? r.ghost_events : [],
+      })),
+    };
+  }
+
+  async function getUserRunnerRun(dayKey, userId) {
+    if (!useSupabase) {
+      return getMemoryStore().runnerRuns.find((r) => r.day_key === dayKey && r.user_id === userId) || null;
+    }
+    const rows = await sbFetch(
+      env,
+      `runner_runs?day_key=eq.${encodeURIComponent(dayKey)}&user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`
+    );
+    return rows?.[0] || null;
+  }
+
+  async function saveRunnerRun(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.runnerRuns.findIndex(
+        (r) => r.day_key === record.day_key && r.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        if (record.distance > mem.runnerRuns[idx].distance) {
+          mem.runnerRuns[idx] = { ...mem.runnerRuns[idx], ...record };
+        }
+        return mem.runnerRuns[idx];
+      }
+      mem.runnerRuns.push(record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'runner_runs?on_conflict=day_key,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
       telegram_id: String(telegramId),
@@ -410,16 +770,11 @@ export function createStore(env) {
       payload: payload || null,
       created_at: new Date().toISOString(),
     };
-
     if (!useSupabase) {
       getMemoryStore().payments.push(entry);
       return entry;
     }
-
-    await sbFetch(env, 'stars_payments', {
-      method: 'POST',
-      body: entry,
-    });
+    await sbFetch(env, 'stars_payments', { method: 'POST', body: entry });
     return entry;
   }
 
@@ -427,6 +782,9 @@ export function createStore(env) {
     isSupabase: useSupabase,
     getOrCreateUser,
     updateUser,
+    getGlobalRanking,
+    getLabVotesSummary,
+    toggleLabVote,
     getCachedTopic,
     saveCachedTopic,
     createRoom,
@@ -435,6 +793,16 @@ export function createStore(env) {
     getUserRoomScore,
     saveRoomScore,
     getGroupWeeklyLeague,
+    saveEscudoScan,
+    getUserEscudoHistory,
+    createQuorumEvent,
+    getQuorumEvent,
+    getQuorumMembers,
+    upsertQuorumMember,
+    listRecentQuorumEvents,
+    getRunnerRuns,
+    getUserRunnerRun,
+    saveRunnerRun,
     recordStarsPayment,
   };
 }

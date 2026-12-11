@@ -1,37 +1,37 @@
 /**
- * Router principal del backend de Trivia Arena IA.
- * Corre sin cambios en:
- *  - Cloudflare Pages Functions (`functions/api/[[route]].js`)
- *  - Vite dev server local (plugin en `vite.config.js`)
+ * Router principal modular de F3nix Hub (Cloudflare Pages Functions + Vite Dev local).
+ * Módulos: Hub/Comunidad · Trivia Arena IA · Escudo Chat · Quórum Express · Roof Runner · Telegram Webhook.
  */
 
 import { authenticateRequest } from './telegramAuth.js';
 import { generateTriviaWithGemini, sanitizeTopic, normalizeTopicKey } from './gemini.js';
+import { analyzeMessageWithEscudo } from './modules/escudo.js';
 import {
   createStore,
   formatPublicProfile,
   generateRoomCode,
   getTodayDateKey,
   MAX_DAILY_ADS,
+  RUNNER_SKINS,
 } from './store.js';
 
 export const STARS_CATALOG = {
   powerup_pack: {
     id: 'powerup_pack',
-    title: 'Pack Comodines Arena',
-    description: '5× 50/50 + 5× +5 segundos + 3× Doble Puntaje para tus partidas.',
+    title: 'Pack Energía F3nix',
+    description: '5× 50/50 + 5× +5s + 3× x2 en Trivia + 250 F3nix Coins ⚡ para todo el Hub.',
     stars: 35,
   },
   streak_save: {
     id: 'streak_save',
-    title: 'Revancha y Escudo de Racha',
-    description: 'Suma +2 partidas extra hoy y +2 comodines para mantener tu racha.',
+    title: 'Escudo de Racha + Escaneos',
+    description: '+2 Trivias IA hoy, +5 análisis en Escudo Chat y +100 F3nix Coins ⚡.',
     stars: 15,
   },
   arena_pro_30d: {
     id: 'arena_pro_30d',
-    title: 'Pase Arena PRO (30 días)',
-    description: 'Trivias IA ilimitadas, cero anuncios, comodines diarios x3 y badge dorado.',
+    title: 'Pase F3nix PRO (30 días)',
+    description: 'Trivias IA y Escudo Chat ilimitados, cero anuncios, todas las skins en Runner y badge dorado.',
     stars: 120,
   },
 };
@@ -80,9 +80,6 @@ function getStreakMultiplier(streak) {
   return 1.0;
 }
 
-/**
- * Verificación autoritativa de puntaje en servidor (Anti-trampa).
- */
 function verifyAndComputeScore(questions, submittedAnswers, duration = 15) {
   let totalScore = 0;
   let correctCount = 0;
@@ -97,9 +94,11 @@ function verifyAndComputeScore(questions, submittedAnswers, duration = 15) {
     const q = questions[i];
     const ans = safeAnswers[i] || {};
     const selectedIndex = typeof ans.selectedIndex === 'number' ? ans.selectedIndex : -1;
-    // Tiempo restante acotado (máx 15s + 5s si usó comodín +5s)
     const remaining = Math.max(0, Math.min(duration + 5, Number(ans.timeRemaining || 0)));
-    const timeTaken = Math.max(0.2, Math.min(duration + 5, Number(ans.timeTaken ?? duration - Math.min(duration, remaining))));
+    const timeTaken = Math.max(
+      0.2,
+      Math.min(duration + 5, Number(ans.timeTaken ?? duration - Math.min(duration, remaining)))
+    );
     totalResponseTime += timeTaken;
 
     const usedX2 = Boolean(ans.usedX2) && x2UsedCount < 2;
@@ -131,29 +130,79 @@ function verifyAndComputeScore(questions, submittedAnswers, duration = 15) {
   };
 }
 
+function formatQuorumState(event, members) {
+  const confirmed = members.filter((m) => m.status === 'confirmed');
+  const waitlist = members.filter((m) => m.status === 'waitlist');
+  const declined = members.filter((m) => m.status === 'declined');
+  const totalCost = Math.max(0, Number(event.total_cost || 0));
+  const perPerson = confirmed.length > 0 && totalCost > 0 ? Math.ceil(totalCost / confirmed.length) : 0;
+  const paidCount = confirmed.filter((m) => m.has_paid).length;
+  const collectedAmount = paidCount * perPerson;
+
+  return {
+    event: {
+      code: event.code,
+      title: event.title,
+      category: event.category,
+      eventDate: event.event_date,
+      location: event.location,
+      maxSpots: Number(event.max_spots || 10),
+      totalCost,
+      currency: event.currency || '$',
+      paymentAlias: event.payment_alias || '',
+      creatorId: event.creator_id,
+      creatorName: event.creator_name,
+      createdAt: event.created_at,
+    },
+    members: members.map((m) => ({
+      userId: m.user_id,
+      name: m.member_name,
+      initial: m.avatar_initial || safeInitial(m.member_name, 'J'),
+      status: m.status,
+      hasPaid: Boolean(m.has_paid),
+      joinedAt: m.joined_at,
+    })),
+    summary: {
+      confirmedCount: confirmed.length,
+      waitlistCount: waitlist.length,
+      declinedCount: declined.length,
+      spotsLeft: Math.max(0, Number(event.max_spots || 10) - confirmed.length),
+      perPerson,
+      paidCount,
+      collectedAmount,
+      pendingAmount: Math.max(0, totalCost - collectedAmount),
+    },
+  };
+}
+
 async function applyProductToUser(store, user, productId) {
   if (productId === 'powerup_pack') {
     return store.updateUser(user.telegram_id, {
       powerup_5050: (user.powerup_5050 || 0) + 5,
       powerup_time: (user.powerup_time || 0) + 5,
       powerup_x2: (user.powerup_x2 || 0) + 3,
+      coins: (user.coins ?? 50) + 250,
     });
   }
   if (productId === 'streak_save') {
     return store.updateUser(user.telegram_id, {
       daily_creations_limit: (user.daily_creations_limit || 3) + 2,
+      escudo_scans_limit: (user.escudo_scans_limit || 3) + 5,
       powerup_5050: (user.powerup_5050 || 0) + 1,
       powerup_time: (user.powerup_time || 0) + 1,
+      coins: (user.coins ?? 50) + 100,
     });
   }
   if (productId === 'arena_pro_30d') {
-    const baseMs = user.pro_until && new Date(user.pro_until).getTime() > Date.now()
-      ? new Date(user.pro_until).getTime()
-      : Date.now();
+    const baseMs =
+      user.pro_until && new Date(user.pro_until).getTime() > Date.now()
+        ? new Date(user.pro_until).getTime()
+        : Date.now();
     const proUntil = new Date(baseMs + 30 * 86400 * 1000).toISOString();
     return store.updateUser(user.telegram_id, {
       pro_until: proUntil,
-      title_badge: 'Arena PRO',
+      title_badge: 'F3nix PRO',
+      coins: (user.coins ?? 50) + 500,
       powerup_5050: Math.max((user.powerup_5050 || 0) + 3, 5),
       powerup_time: Math.max((user.powerup_time || 0) + 3, 5),
       powerup_x2: Math.max((user.powerup_x2 || 0) + 2, 3),
@@ -175,7 +224,7 @@ export async function handleApiRequest(request, env = {}) {
   try {
     return await routeApiRequest(request, env);
   } catch (err) {
-    console.error('[Trivia Arena API Error]', err);
+    console.error('[F3nix Hub API Error]', err);
     return json(
       {
         ok: false,
@@ -201,16 +250,19 @@ async function routeApiRequest(request, env = {}) {
   if (method === 'GET' && path === '/api/health') {
     return json({
       ok: true,
+      hub: 'F3nix Hub',
+      apps: ['trivia', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
       botUsername: env.TELEGRAM_BOT_USERNAME || '',
       appShortName: env.TELEGRAM_APP_SHORT_NAME || 'jugar',
+      adsgramConfigured: Boolean((env.ADSGRAM_BLOCK_ID || env.VITE_ADSGRAM_BLOCK_ID || '').trim()),
       starsCatalog: Object.values(STARS_CATALOG),
     });
   }
 
-  // 2. Webhook de Telegram Bot (comandos /start + cobros Telegram Stars)
+  // 2. Webhook de Telegram Bot (/start, Telegram Stars y reenvío rápido a Escudo Chat)
   if (method === 'POST' && path === '/api/telegram/webhook') {
     const expectedSecret = (env.TELEGRAM_WEBHOOK_SECRET || '').trim();
     if (expectedSecret) {
@@ -227,7 +279,7 @@ async function routeApiRequest(request, env = {}) {
 
     const update = await readJsonBody(request);
 
-    // A. Aprobación obligatoria de pre-checkout para pagos con Telegram Stars
+    // A. Pre-checkout de Telegram Stars
     if (update.pre_checkout_query) {
       const q = update.pre_checkout_query;
       let valid = false;
@@ -245,7 +297,7 @@ async function routeApiRequest(request, env = {}) {
       return json({ ok: true });
     }
 
-    // B. Pago completado con Telegram Stars -> acreditar beneficios
+    // B. Pago completado con Telegram Stars
     if (update.message?.successful_payment) {
       const msg = update.message;
       const payment = msg.successful_payment;
@@ -255,7 +307,7 @@ async function routeApiRequest(request, env = {}) {
         if (product && msg.from?.id) {
           const user = await store.getOrCreateUser({
             id: String(msg.from.id),
-            firstName: msg.from.first_name || 'Jugador',
+            firstName: safeSlice(msg.from.first_name || 'Jugador', 24) || 'Jugador',
             username: msg.from.username || null,
             photoUrl: null,
           });
@@ -269,7 +321,7 @@ async function routeApiRequest(request, env = {}) {
           });
           await callTelegramBotApi(botToken, 'sendMessage', {
             chat_id: msg.chat.id,
-            text: `⚡ ¡Pago confirmado! Ya acreditamos "${product.title}" en tu cuenta de Trivia Arena IA.`,
+            text: `⚡ ¡Pago confirmado! Ya acreditamos "${product.title}" en tu cuenta de F3nix Hub.`,
           });
         }
       } catch (err) {
@@ -278,33 +330,57 @@ async function routeApiRequest(request, env = {}) {
       return json({ ok: true });
     }
 
-    // C. Comando /start en privado o grupo -> enviar botón directo a la Mini App
-    if (update.message?.text && update.message.text.startsWith('/start')) {
+    const msg = update.message;
+    const msgText = String(msg?.text || msg?.caption || '').trim();
+
+    // C. Comando /start -> abrir F3nix Hub
+    if (msg && msgText.startsWith('/start')) {
       const botUser = env.TELEGRAM_BOT_USERNAME || '';
       const shortName = env.TELEGRAM_APP_SHORT_NAME || 'jugar';
-      const isPrivate = update.message.chat?.type === 'private';
+      const isPrivate = msg.chat?.type === 'private';
       const launchButton = isPrivate
-        ? { text: '🚀 Abrir Trivia Arena IA', web_app: { url: url.origin } }
+        ? { text: '🚀 Abrir F3nix Hub', web_app: { url: url.origin } }
         : botUser
-          ? { text: '🚀 Abrir Trivia Arena IA', url: `https://t.me/${botUser}/${shortName}` }
+          ? { text: '🚀 Abrir F3nix Hub', url: `https://t.me/${botUser}/${shortName}` }
           : null;
 
       await callTelegramBotApi(botToken, 'sendMessage', {
-        chat_id: update.message.chat.id,
-        text: '⚡ ¡Bienvenido a *Trivia Arena IA*!\n\nElegí cualquier tema, jugá 10 preguntas con IA y desafiá a tu grupo en el ranking real.',
+        chat_id: msg.chat.id,
+        text:
+          '🔥 ¡Bienvenido a *F3nix Hub*!\n\n' +
+          '⚡ *Trivia Arena IA* · 🌆 *Roof Runner* · ⚽ *Quórum Express* · 🛡️ *Escudo Chat*\n\n' +
+          '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
         parse_mode: 'Markdown',
-        reply_markup: launchButton
-          ? {
-              inline_keyboard: [[launchButton]],
-            }
-          : undefined,
+        reply_markup: launchButton ? { inline_keyboard: [[launchButton]] } : undefined,
       });
+      return json({ ok: true });
+    }
+
+    // D. Reenvío directo o /escudo en chat privado -> diagnóstico instantáneo de Escudo Chat
+    if (msg && msg.chat?.type === 'private' && msgText.length >= 6 && !msgText.startsWith('/')) {
+      const textToScan = msgText.replace(/^\/escudo\s*/i, '').trim();
+      const result = await analyzeMessageWithEscudo({ text: textToScan, env });
+      const icon = result.verdict === 'danger' ? '🔴 PELIGRO' : result.verdict === 'warning' ? '🟡 DUDOSO' : '🟢 BAJO RIESGO';
+      const flagsList = result.redFlags.slice(0, 3).map((f) => `• ${f}`).join('\n');
+
+      await callTelegramBotApi(botToken, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text:
+          `🛡️ Escudo Chat — ${icon} (${result.riskScore}/100)\n\n` +
+          `${result.headline}\n${result.summary}\n\n` +
+          `Señales:\n${flagsList}\n\n` +
+          `Recomendación: ${result.recommendation}`,
+        reply_markup: {
+          inline_keyboard: [[{ text: '🛡️ Abrir Escudo Chat completo', web_app: { url: `${url.origin}/?app=escudo` } }]],
+        },
+      });
+      return json({ ok: true });
     }
 
     return json({ ok: true });
   }
 
-  // A partir de acá todos los endpoints requieren sesión autenticada de Telegram (o mock en dev)
+  // Autenticación obligatoria a partir de acá
   const auth = await authenticateRequest(request, env);
   if (!auth.ok) {
     return json({ ok: false, error: auth.error }, 401);
@@ -312,7 +388,9 @@ async function routeApiRequest(request, env = {}) {
 
   const user = await store.getOrCreateUser(auth.user);
 
-  // 3. Bootstrap de perfil + configuración pública
+  // ============================================================================
+  // 3. BOOTSTRAP UNIFICADO (F3nix Hub + Trivia)
+  // ============================================================================
   if (method === 'POST' && path === '/api/profile/bootstrap') {
     const body = await readJsonBody(request);
     if (body.customName && typeof body.customName === 'string') {
@@ -325,9 +403,14 @@ async function routeApiRequest(request, env = {}) {
 
     const todayKey = getTodayDateKey();
     const dailyCode = `DAILY_${todayKey.replace(/-/g, '')}`;
-    const dailyPlayed = Boolean(await store.getUserRoomScore(dailyCode, user.telegram_id));
-    const chatInstance = body.chatInstance || auth.chatInstance;
-    const weeklyLeague = chatInstance ? await store.getGroupWeeklyLeague(chatInstance) : [];
+    const [dailyScore, weeklyLeague, globalRanking, labIdeas] = await Promise.all([
+      store.getUserRoomScore(dailyCode, user.telegram_id),
+      (body.chatInstance || auth.chatInstance)
+        ? store.getGroupWeeklyLeague(body.chatInstance || auth.chatInstance)
+        : Promise.resolve([]),
+      store.getGlobalRanking(15),
+      store.getLabVotesSummary(user.telegram_id),
+    ]);
 
     return json({
       ok: true,
@@ -335,9 +418,18 @@ async function routeApiRequest(request, env = {}) {
       daily: {
         dateKey: todayKey,
         roomCode: dailyCode,
-        alreadyPlayed: dailyPlayed,
+        alreadyPlayed: Boolean(dailyScore),
       },
       weeklyLeague,
+      hub: {
+        globalRanking,
+        labIdeas,
+        runnerSkins: Object.values(RUNNER_SKINS),
+        community: {
+          channelUrl: (env.COMMUNITY_CHANNEL_URL || '').trim(),
+          groupUrl: (env.COMMUNITY_GROUP_URL || '').trim(),
+        },
+      },
       config: {
         botUsername: env.TELEGRAM_BOT_USERNAME || '',
         appShortName: env.TELEGRAM_APP_SHORT_NAME || 'jugar',
@@ -350,21 +442,109 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  // 4. Crear nueva sala de trivia (con caché inteligente + límite diario freemium)
+  // ============================================================================
+  // 4. HUB: MISIONES CRUZADAS, LABORATORIO, COMUNIDAD Y SKINS
+  // ============================================================================
+  if (method === 'POST' && path === '/api/hub/mission/claim') {
+    const profile = formatPublicProfile(user);
+    if (!profile.dailyMission.triviaDone || !profile.dailyMission.runnerDone) {
+      return json({ ok: false, error: 'Completá 1 Trivia y 1 carrera en Roof Runner hoy para reclamar.' }, 400);
+    }
+    if (profile.dailyMission.claimed) {
+      return json({ ok: false, error: 'Ya reclamaste la misión diaria de hoy.' }, 400);
+    }
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + profile.dailyMission.reward,
+      xp: (user.xp || 0) + 120,
+      daily_mission_claimed: true,
+      daily_mission_date: getTodayDateKey(),
+    });
+    Object.assign(user, updated || {});
+    return json({
+      ok: true,
+      message: `+${profile.dailyMission.reward} F3nix Coins ⚡ y +120 XP reclamados`,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/hub/lab/vote') {
+    const body = await readJsonBody(request);
+    const res = await store.toggleLabVote(user.telegram_id, String(body.ideaId || ''));
+    if (!res) {
+      return json({ ok: false, error: 'Idea de laboratorio inválida.' }, 400);
+    }
+    return json({
+      ok: true,
+      voted: res.voted,
+      labIdeas: res.ideas,
+    });
+  }
+
+  if (method === 'POST' && path === '/api/hub/community/claim') {
+    const body = await readJsonBody(request);
+    const target = body.target === 'group' ? 'group' : 'channel';
+    const field = target === 'group' ? 'claimed_community_group' : 'claimed_community_channel';
+    if (user[field]) {
+      return json({ ok: true, alreadyClaimed: true, profile: formatPublicProfile(user) });
+    }
+    const updated = await store.updateUser(user.telegram_id, {
+      [field]: true,
+      coins: (user.coins ?? 50) + 75,
+    });
+    Object.assign(user, updated || {});
+    return json({
+      ok: true,
+      alreadyClaimed: false,
+      message: '+75 F3nix Coins ⚡ por sumarte a la comunidad',
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/hub/skin') {
+    const body = await readJsonBody(request);
+    const skin = RUNNER_SKINS[String(body.skinId || '')];
+    if (!skin) {
+      return json({ ok: false, error: 'Skin no encontrada.' }, 404);
+    }
+    const profile = formatPublicProfile(user);
+    // Si ya es la skin equipada, confirmar
+    if (profile.runnerSkin === skin.id) {
+      return json({ ok: true, profile });
+    }
+    const cost = profile.isPro ? 0 : skin.priceCoins;
+    if ((user.coins ?? 50) < cost) {
+      return json({ ok: false, error: `Necesitás ${cost} F3nix Coins ⚡ (o F3nix PRO).` }, 400);
+    }
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) - cost,
+      runner_skin: skin.id,
+    });
+    Object.assign(user, updated || {});
+    return json({
+      ok: true,
+      message: `Skin "${skin.name}" equipada en Roof Runner`,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 5. TRIVIA ARENA IA (100% compatible con producción)
+  // ============================================================================
   if (method === 'POST' && path === '/api/rooms') {
     const body = await readJsonBody(request);
     const topic = sanitizeTopic(body.topic);
     if (!topic || topic.length < 2) {
-      return json({ ok: false, error: 'Escribe un tema válido de al menos 2 caracteres.' }, 400);
+      return json({ ok: false, error: 'Escribí un tema válido de al menos 2 caracteres.' }, 400);
     }
 
     const difficulty = ['facil', 'normal', 'experto'].includes(body.difficulty) ? body.difficulty : 'normal';
     const questionCount = Number(body.questionCount) === 5 ? 5 : 10;
     const mode = body.mode === 'practice' ? 'practice' : 'group';
     const chatInstance = body.chatInstance || auth.chatInstance || null;
-    const customName = typeof body.playerName === 'string' && body.playerName.trim()
-      ? safeSlice(body.playerName, 24)
-      : user.first_name;
+    const customName =
+      typeof body.playerName === 'string' && body.playerName.trim()
+        ? safeSlice(body.playerName, 24)
+        : user.first_name;
 
     if (customName !== user.first_name) {
       await store.updateUser(user.telegram_id, { first_name: customName });
@@ -377,7 +557,7 @@ async function routeApiRequest(request, env = {}) {
         {
           ok: false,
           code: 'DAILY_LIMIT_REACHED',
-          error: 'Alcanzaste tus 3 trivias IA gratis de hoy. Mirá un anuncio corto o activá Arena PRO.',
+          error: 'Alcanzaste tus 3 trivias IA gratis de hoy. Mirá un anuncio corto o activá F3nix PRO.',
           profile,
         },
         429
@@ -388,19 +568,13 @@ async function routeApiRequest(request, env = {}) {
     let questions = null;
     let source = 'cache';
 
-    // Reutilizar caché para ahorrar cuota gratuita de Gemini si el usuario no pidió forzar regeneración
     if (!body.forceFresh && topicKey) {
       questions = await store.getCachedTopic(topicKey, difficulty, questionCount);
     }
 
     if (!questions) {
       try {
-        const generated = await generateTriviaWithGemini({
-          topic,
-          difficulty,
-          questionCount,
-          env,
-        });
+        const generated = await generateTriviaWithGemini({ topic, difficulty, questionCount, env });
         questions = generated.questions;
         source = generated.source;
         if (source === 'ai' && topicKey) {
@@ -411,7 +585,7 @@ async function routeApiRequest(request, env = {}) {
         return json(
           {
             ok: false,
-            error: 'No pudimos generar la trivia con la IA en este momento. Probá de nuevo en unos segundos.',
+            error: 'No pudimos generar la trivia con la IA ahora. Probá de nuevo en unos segundos.',
           },
           502
         );
@@ -431,7 +605,6 @@ async function routeApiRequest(request, env = {}) {
       source,
     });
 
-    // Descontar cuota diaria de creación si no es PRO
     if (!profile.isPro) {
       const updated = await store.updateUser(user.telegram_id, {
         daily_creations_used: (user.daily_creations_used || 0) + 1,
@@ -456,7 +629,6 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  // 5. Reto Diario Global (1 sola llamada IA por día para TODOS los usuarios = $0)
   if (method === 'GET' && path === '/api/daily') {
     const todayKey = getTodayDateKey();
     const dailyCode = `DAILY_${todayKey.replace(/-/g, '')}`;
@@ -479,7 +651,7 @@ async function routeApiRequest(request, env = {}) {
         mode: 'daily',
         questions: generated.questions,
         creatorId: 'system',
-        creatorName: 'Trivia Arena IA',
+        creatorName: 'F3nix Hub',
         chatInstance: null,
         isDaily: true,
         dailyDate: todayKey,
@@ -509,7 +681,6 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  // 6. Obtener una sala compartida por código (`?startapp=room_XXXXXX`) — SIEMPRE GRATIS para viralidad
   const roomGetMatch = path.match(/^\/api\/rooms\/([a-zA-Z0-9_-]+)$/);
   if (method === 'GET' && roomGetMatch) {
     const code = roomGetMatch[1].toUpperCase();
@@ -539,7 +710,6 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  // 7. Guardar resultado de partida (verificado en servidor contra las respuestas reales)
   const scorePostMatch = path.match(/^\/api\/rooms\/([a-zA-Z0-9_-]+)\/score$/);
   if (method === 'POST' && scorePostMatch) {
     const code = scorePostMatch[1].toUpperCase();
@@ -549,22 +719,20 @@ async function routeApiRequest(request, env = {}) {
     }
 
     const body = await readJsonBody(request);
-    const playerName = safeSlice(
-      typeof body.playerName === 'string' && body.playerName.trim()
-        ? body.playerName
-        : user.first_name,
-      24
-    ) || 'Jugador';
+    const playerName =
+      safeSlice(
+        typeof body.playerName === 'string' && body.playerName.trim() ? body.playerName : user.first_name,
+        24
+      ) || 'Jugador';
     const chatInstance = body.chatInstance || room.chat_instance || auth.chatInstance || null;
 
     const verified = verifyAndComputeScore(room.questions, body.answers, 15);
     const existing = await store.getUserRoomScore(room.code, user.telegram_id);
     const profile = formatPublicProfile(user);
 
-    // En salas competitivas guardamos el primer intento oficial para evitar memorización,
-    // excepto que todavía no exista puntaje previo.
     let savedScore = existing;
     let isOfficialNewRecord = false;
+    let coinsEarned = 0;
 
     if (!existing) {
       isOfficialNewRecord = true;
@@ -583,15 +751,18 @@ async function routeApiRequest(request, env = {}) {
         created_at: new Date().toISOString(),
       });
 
-      // Sumar XP y actualizar racha diaria si corresponde
       const xpGain = Math.max(25, Math.round(verified.score / 40));
+      coinsEarned = Math.max(15, Math.round(verified.correctCount * 8));
+      const todayKey = getTodayDateKey();
       const userPatch = {
         xp: (user.xp || 0) + xpGain,
+        coins: (user.coins ?? 50) + coinsEarned,
         first_name: playerName,
+        daily_mission_date: todayKey,
+        daily_mission_trivia: true,
       };
 
       if (room.is_daily) {
-        const todayKey = getTodayDateKey();
         const yesterdayKey = new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString().slice(0, 10);
         if (user.last_daily_date !== todayKey) {
           userPatch.daily_streak = user.last_daily_date === yesterdayKey ? (user.daily_streak || 0) + 1 : 1;
@@ -610,6 +781,7 @@ async function routeApiRequest(request, env = {}) {
       ok: true,
       verified,
       savedScore,
+      coinsEarned,
       isOfficialNewRecord,
       alreadyPlayedBefore: Boolean(existing),
       userRank: rankIndex >= 0 ? rankIndex + 1 : null,
@@ -618,7 +790,321 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  // 8. Consumir comodín durante una partida (50/50, +5s, x2)
+  // ============================================================================
+  // 6. ESCUDO CHAT — DETECTOR DE ESTAFAS Y PHISHING IA
+  // ============================================================================
+  if (method === 'GET' && path === '/api/escudo/history') {
+    const history = await store.getUserEscudoHistory(user.telegram_id, 6);
+    return json({ ok: true, history, profile: formatPublicProfile(user) });
+  }
+
+  if (method === 'POST' && path === '/api/escudo/analyze') {
+    const body = await readJsonBody(request);
+    const text = String(body.text || '').trim();
+    if (text.length < 6) {
+      return json({ ok: false, error: 'Pegá un mensaje o enlace más largo para analizar.' }, 400);
+    }
+
+    const profile = formatPublicProfile(user);
+    if (!profile.isPro && profile.escudoScansRemaining <= 0) {
+      return json(
+        {
+          ok: false,
+          code: 'ESCUDO_LIMIT_REACHED',
+          error: 'Usaste tus 3 análisis gratis de hoy. Mirá un anuncio corto para sumar +2 o activá F3nix PRO.',
+          profile,
+        },
+        429
+      );
+    }
+
+    const result = await analyzeMessageWithEscudo({ text, env });
+    await store.saveEscudoScan({
+      userId: user.telegram_id,
+      inputPreview: safeSlice(text.replace(/\s+/g, ' '), 110),
+      verdict: result.verdict,
+      riskScore: result.riskScore,
+      summary: result.summary,
+      redFlags: result.redFlags,
+    });
+
+    const patch = {
+      xp: (user.xp || 0) + 15,
+    };
+    if (!profile.isPro) {
+      patch.escudo_scans_used = (user.escudo_scans_used || 0) + 1;
+    }
+    const updated = await store.updateUser(user.telegram_id, patch);
+    Object.assign(user, updated || patch);
+
+    const history = await store.getUserEscudoHistory(user.telegram_id, 6);
+    return json({
+      ok: true,
+      result,
+      history,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 7. QUÓRUM EXPRESS — PARTIDOS, ASADOS, CUPOS Y DIVISIÓN DE GASTOS
+  // ============================================================================
+  if (method === 'GET' && path === '/api/quorum/recent') {
+    const events = await store.listRecentQuorumEvents(auth.chatInstance, user.telegram_id);
+    return json({ ok: true, events });
+  }
+
+  if (method === 'POST' && path === '/api/quorum/events') {
+    const body = await readJsonBody(request);
+    const title = safeSlice(body.title, 60);
+    if (!title || title.length < 3) {
+      return json({ ok: false, error: 'Escribí un título para el partido o salida (mín. 3 letras).' }, 400);
+    }
+    const category = ['futbol', 'asado', 'salida', 'viaje'].includes(body.category) ? body.category : 'futbol';
+    const maxSpots = Math.max(2, Math.min(60, Math.round(Number(body.maxSpots || 10))));
+    const totalCost = Math.max(0, Math.min(100000000, Math.round(Number(body.totalCost || 0))));
+    const creatorName = safeSlice(body.creatorName || user.first_name, 24) || 'Organizador';
+
+    const code = 'Q' + generateRoomCode(5);
+    const event = await store.createQuorumEvent({
+      code,
+      title,
+      category,
+      eventDate: safeSlice(body.eventDate || '', 40),
+      location: safeSlice(body.location || '', 60),
+      maxSpots,
+      totalCost,
+      currency: safeSlice(body.currency || '$', 4) || '$',
+      paymentAlias: safeSlice(body.paymentAlias || '', 48),
+      creatorId: user.telegram_id,
+      creatorName,
+      chatInstance: body.chatInstance || auth.chatInstance || null,
+    });
+
+    // Anotar automáticamente al creador como 1er titular confirmado
+    await store.upsertQuorumMember({
+      event_code: event.code,
+      user_id: user.telegram_id,
+      member_name: creatorName,
+      avatar_initial: safeInitial(creatorName, 'J'),
+      status: 'confirmed',
+      has_paid: false,
+      joined_at: new Date().toISOString(),
+    });
+
+    const members = await store.getQuorumMembers(event.code);
+    const updatedUser = await store.updateUser(user.telegram_id, {
+      xp: (user.xp || 0) + 20,
+      coins: (user.coins ?? 50) + 15,
+    });
+    Object.assign(user, updatedUser || {});
+
+    return json({
+      ok: true,
+      ...formatQuorumState(event, members),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  const quorumGetMatch = path.match(/^\/api\/quorum\/events\/([a-zA-Z0-9_-]+)$/);
+  if (method === 'GET' && quorumGetMatch) {
+    const code = quorumGetMatch[1].toUpperCase();
+    const event = await store.getQuorumEvent(code);
+    if (!event) {
+      return json({ ok: false, error: 'Evento de Quórum no encontrado. Verificá el código.' }, 404);
+    }
+    const members = await store.getQuorumMembers(event.code);
+    return json({
+      ok: true,
+      ...formatQuorumState(event, members),
+    });
+  }
+
+  const quorumRsvpMatch = path.match(/^\/api\/quorum\/events\/([a-zA-Z0-9_-]+)\/rsvp$/);
+  if (method === 'POST' && quorumRsvpMatch) {
+    const code = quorumRsvpMatch[1].toUpperCase();
+    const event = await store.getQuorumEvent(code);
+    if (!event) return json({ ok: false, error: 'Evento no encontrado.' }, 404);
+
+    const body = await readJsonBody(request);
+    const desired = ['confirmed', 'waitlist', 'declined'].includes(body.status) ? body.status : 'confirmed';
+    const memberName = safeSlice(body.memberName || user.first_name, 24) || 'Jugador';
+    const existingMembers = await store.getQuorumMembers(event.code);
+    const prevSelf = existingMembers.find((m) => m.user_id === user.telegram_id);
+    const confirmedOthers = existingMembers.filter(
+      (m) => m.status === 'confirmed' && m.user_id !== user.telegram_id
+    );
+
+    let finalStatus = desired;
+    if (desired === 'confirmed' && confirmedOthers.length >= Number(event.max_spots || 10)) {
+      finalStatus = 'waitlist';
+    }
+
+    await store.upsertQuorumMember({
+      event_code: event.code,
+      user_id: user.telegram_id,
+      member_name: memberName,
+      avatar_initial: safeInitial(memberName, 'J'),
+      status: finalStatus,
+      has_paid: finalStatus === 'declined' ? false : Boolean(prevSelf?.has_paid),
+      joined_at: prevSelf?.joined_at || new Date().toISOString(),
+    });
+
+    // Si alguien que estaba confirmado se baja, subir automáticamente al 1er suplente
+    let promotedName = null;
+    if (prevSelf?.status === 'confirmed' && finalStatus !== 'confirmed') {
+      const nextWaitlist = existingMembers.find(
+        (m) => m.status === 'waitlist' && m.user_id !== user.telegram_id
+      );
+      if (nextWaitlist) {
+        await store.upsertQuorumMember({
+          event_code: event.code,
+          user_id: nextWaitlist.user_id,
+          member_name: nextWaitlist.member_name,
+          avatar_initial: nextWaitlist.avatar_initial,
+          status: 'confirmed',
+          has_paid: Boolean(nextWaitlist.has_paid),
+          joined_at: nextWaitlist.joined_at,
+        });
+        promotedName = nextWaitlist.member_name;
+      }
+    }
+
+    const updatedMembers = await store.getQuorumMembers(event.code);
+    return json({
+      ok: true,
+      finalStatus,
+      promotedName,
+      ...formatQuorumState(event, updatedMembers),
+    });
+  }
+
+  const quorumPaidMatch = path.match(/^\/api\/quorum\/events\/([a-zA-Z0-9_-]+)\/paid$/);
+  if (method === 'POST' && quorumPaidMatch) {
+    const code = quorumPaidMatch[1].toUpperCase();
+    const event = await store.getQuorumEvent(code);
+    if (!event) return json({ ok: false, error: 'Evento no encontrado.' }, 404);
+
+    const body = await readJsonBody(request);
+    const targetUserId = String(body.targetUserId || user.telegram_id);
+    if (targetUserId !== user.telegram_id && event.creator_id !== user.telegram_id) {
+      return json({ ok: false, error: 'Solo vos o el organizador pueden marcar este pago.' }, 403);
+    }
+
+    const members = await store.getQuorumMembers(event.code);
+    const target = members.find((m) => m.user_id === targetUserId);
+    if (!target) return json({ ok: false, error: 'Participante no encontrado.' }, 404);
+
+    await store.upsertQuorumMember({
+      event_code: event.code,
+      user_id: target.user_id,
+      member_name: target.member_name,
+      avatar_initial: target.avatar_initial,
+      status: target.status,
+      has_paid: !Boolean(target.has_paid),
+      joined_at: target.joined_at,
+    });
+
+    const updatedMembers = await store.getQuorumMembers(event.code);
+    return json({
+      ok: true,
+      ...formatQuorumState(event, updatedMembers),
+    });
+  }
+
+  // ============================================================================
+  // 8. ROOF RUNNER — PISTA DIARIA DETERMINÍSTICA + FANTASMAS DE AMIGOS
+  // ============================================================================
+  if (method === 'GET' && path === '/api/runner/today') {
+    const dayKey = getTodayDateKey();
+    const data = await store.getRunnerRuns(dayKey, auth.chatInstance);
+    const myRun = await store.getUserRunnerRun(dayKey, user.telegram_id);
+
+    return json({
+      ok: true,
+      dayKey,
+      leaderboard: data.leaderboard,
+      ghosts: data.ghosts.filter((g) => g.userId !== user.telegram_id).slice(0, 4),
+      myBestToday: myRun ? Number(myRun.distance || 0) : 0,
+      skins: Object.values(RUNNER_SKINS),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/runner/run') {
+    const body = await readJsonBody(request);
+    const dayKey = getTodayDateKey();
+    const distance = Math.max(0, Math.min(25000, Math.round(Number(body.distance || 0))));
+    const coinsCollected = Math.max(0, Math.min(120, Math.round(Number(body.coinsCollected || 0))));
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Runner';
+
+    // Compactar y validar eventos fantasma: [[ms, 'J'|'S'], ...] máx 160 eventos (<2KB)
+    const rawEvents = Array.isArray(body.ghostEvents) ? body.ghostEvents : [];
+    const cleanEvents = [];
+    let lastMs = -1;
+    for (let i = 0; i < Math.min(rawEvents.length, 160); i++) {
+      const ev = rawEvents[i];
+      if (!Array.isArray(ev) || ev.length < 2) continue;
+      const ms = Math.max(0, Math.min(300000, Math.round(Number(ev[0] || 0))));
+      const act = ev[1] === 'S' ? 'S' : 'J';
+      if (ms >= lastMs) {
+        cleanEvents.push([ms, act]);
+        lastMs = ms;
+      }
+    }
+
+    const prevRun = await store.getUserRunnerRun(dayKey, user.telegram_id);
+    const isNewDailyBest = !prevRun || distance > Number(prevRun.distance || 0);
+    const profile = formatPublicProfile(user);
+
+    if (isNewDailyBest && distance >= 20) {
+      await store.saveRunnerRun({
+        day_key: dayKey,
+        user_id: user.telegram_id,
+        player_name: playerName,
+        avatar_initial: safeInitial(playerName, 'R'),
+        skin: profile.runnerSkin || 'cyan',
+        distance,
+        coins_collected: coinsCollected,
+        ghost_events: cleanEvents,
+        chat_instance: body.chatInstance || auth.chatInstance || null,
+        is_pro: profile.isPro,
+        created_at: new Date().toISOString(),
+      });
+    }
+
+    const coinsAward = Math.min(80, Math.max(5, Math.round(distance / 25) + coinsCollected));
+    const xpAward = Math.min(120, Math.max(10, Math.round(distance / 15)));
+    const newAllTimeBest = Math.max(user.runner_best_distance || 0, distance);
+
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + coinsAward,
+      xp: (user.xp || 0) + xpAward,
+      runner_best_distance: newAllTimeBest,
+      daily_mission_date: dayKey,
+      daily_mission_runner: true,
+    });
+    Object.assign(user, updated || {});
+
+    const todayData = await store.getRunnerRuns(dayKey, auth.chatInstance);
+    const rank = todayData.leaderboard.findIndex((r) => r.userId === user.telegram_id) + 1;
+
+    return json({
+      ok: true,
+      distance,
+      isNewDailyBest,
+      coinsAward,
+      xpAward,
+      rank: rank > 0 ? rank : null,
+      leaderboard: todayData.leaderboard,
+      ghosts: todayData.ghosts.filter((g) => g.userId !== user.telegram_id).slice(0, 4),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 9. COMODINES, ANUNCIOS RECOMPENSADOS (ADSGRAM) Y TELEGRAM STARS
+  // ============================================================================
   if (method === 'POST' && path === '/api/powerups/use') {
     const body = await readJsonBody(request);
     const fieldMap = {
@@ -627,27 +1113,16 @@ async function routeApiRequest(request, env = {}) {
       doublePoints: 'powerup_x2',
     };
     const field = fieldMap[body.type];
-    if (!field) {
-      return json({ ok: false, error: 'Tipo de comodín inválido.' }, 400);
-    }
+    if (!field) return json({ ok: false, error: 'Tipo de comodín inválido.' }, 400);
 
     const currentQty = Number(user[field] || 0);
-    if (currentQty <= 0) {
-      return json({ ok: false, error: 'No te quedan comodines de este tipo.' }, 400);
-    }
+    if (currentQty <= 0) return json({ ok: false, error: 'No te quedan comodines de este tipo.' }, 400);
 
-    const updated = await store.updateUser(user.telegram_id, {
-      [field]: currentQty - 1,
-    });
+    const updated = await store.updateUser(user.telegram_id, { [field]: currentQty - 1 });
     Object.assign(user, updated || {});
-
-    return json({
-      ok: true,
-      profile: formatPublicProfile(user),
-    });
+    return json({ ok: true, profile: formatPublicProfile(user) });
   }
 
-  // 9. Recompensa por Anuncio Voluntario (Adsgram / Monetag)
   if (method === 'POST' && path === '/api/rewards/ad') {
     const body = await readJsonBody(request);
     const rewardType = body.rewardType || 'creation';
@@ -656,11 +1131,9 @@ async function routeApiRequest(request, env = {}) {
       return json({ ok: false, error: 'Ya alcanzaste el límite de recompensas por anuncios de hoy.' }, 429);
     }
 
-    const patch = {
-      ads_watched_today: (user.ads_watched_today || 0) + 1,
-    };
-
+    const patch = { ads_watched_today: (user.ads_watched_today || 0) + 1 };
     let message = '¡Recompensa acreditada!';
+
     if (rewardType === 'creation') {
       patch.daily_creations_limit = (user.daily_creations_limit || 3) + 1;
       message = '+1 Trivia IA extra desbloqueada por hoy';
@@ -673,25 +1146,23 @@ async function routeApiRequest(request, env = {}) {
     } else if (rewardType === 'doublePoints') {
       patch.powerup_x2 = (user.powerup_x2 || 0) + 1;
       message = '+1 comodín x2 acreditado';
+    } else if (rewardType === 'escudo') {
+      patch.escudo_scans_limit = (user.escudo_scans_limit || 3) + 2;
+      message = '+2 análisis profundos en Escudo Chat acreditados';
+    } else if (rewardType === 'coins') {
+      patch.coins = (user.coins ?? 50) + 75;
+      message = '+75 F3nix Coins ⚡ acreditados';
     }
 
     const updated = await store.updateUser(user.telegram_id, patch);
     Object.assign(user, updated || {});
-
-    return json({
-      ok: true,
-      message,
-      profile: formatPublicProfile(user),
-    });
+    return json({ ok: true, message, profile: formatPublicProfile(user) });
   }
 
-  // 10. Generar factura de Telegram Stars (`XTR`) para `tg.openInvoice(...)`
   if (method === 'POST' && path === '/api/stars/invoice') {
     const body = await readJsonBody(request);
     const product = STARS_CATALOG[body.productId];
-    if (!product) {
-      return json({ ok: false, error: 'Producto no encontrado.' }, 404);
-    }
+    if (!product) return json({ ok: false, error: 'Producto no encontrado.' }, 404);
 
     const botToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
     if (!botToken) {
@@ -713,7 +1184,7 @@ async function routeApiRequest(request, env = {}) {
         userId: user.telegram_id,
         ts: Date.now(),
       }),
-      currency: 'XTR', // Moneda oficial de Telegram Stars
+      currency: 'XTR',
       prices: [{ label: product.title, amount: product.stars }],
     });
 
@@ -721,14 +1192,9 @@ async function routeApiRequest(request, env = {}) {
       return json({ ok: false, error: 'Telegram no pudo crear el enlace de pago.' }, 502);
     }
 
-    return json({
-      ok: true,
-      invoiceUrl: invoiceRes.result,
-      product,
-    });
+    return json({ ok: true, invoiceUrl: invoiceRes.result, product });
   }
 
-  // 11. Liga semanal del grupo
   const leagueMatch = path.match(/^\/api\/leagues\/([^/]+)$/);
   if (method === 'GET' && leagueMatch) {
     const chatInstance = decodeURIComponent(leagueMatch[1]);

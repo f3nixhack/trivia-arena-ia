@@ -1,0 +1,451 @@
+/**
+ * F3nix Hub — Portada Tienda / Catálogo, Perfil Global y Comunidad/Laboratorio.
+ */
+import { HUB_APPS } from './registry.js';
+import { escapeHTML, getInitial, formatNum } from '../core/utils.js';
+import { api } from '../apiClient.js';
+import { soundEngine } from '../audio.js';
+import { triggerHaptic, buildAppShareUrl, shareViaTelegram, openExternalTelegramLink, copyToClipboard } from '../telegram.js';
+import { launchConfetti } from '../confetti.js';
+
+export function mountHubApp(container, ctx) {
+  let activeTab = ctx.hubTab || 'explore';
+  let filter = 'all';
+
+  function render() {
+    ctx.setHubTabActive(activeTab);
+
+    if (activeTab === 'explore') {
+      renderExplore();
+    } else if (activeTab === 'profile') {
+      renderProfile();
+    } else {
+      renderCommunity();
+    }
+  }
+
+  function renderExplore() {
+    const p = ctx.state.profile || {};
+    const mission = p.dailyMission || { triviaDone: false, runnerDone: false, claimed: false, reward: 150 };
+    const missionCount = (mission.triviaDone ? 1 : 0) + (mission.runnerDone ? 1 : 0);
+    const canClaimMission = mission.triviaDone && mission.runnerDone && !mission.claimed;
+
+    const filteredApps = HUB_APPS.filter((a) => filter === 'all' || a.category === filter);
+
+    container.innerHTML = `
+      <div class="screen-enter space-y-3.5">
+        <!-- Banner Hero Lanzamiento -->
+        <div class="glass-featured rounded-2xl p-4 relative overflow-hidden">
+          <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-tg-primary/20 blur-2xl pointer-events-none"></div>
+          <div class="relative z-10 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-sky-300 border border-white/15 mb-1.5">
+                ✨ Ecosistema F3nix
+              </span>
+              <h2 class="font-display text-lg font-extrabold text-white leading-tight tracking-tight">
+                Jugá y resolvé todo sin salir de Telegram
+              </h2>
+              <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
+                4 apps ligeras con un solo perfil, rankings grupales y F3nix Coins.
+              </p>
+            </div>
+            <button type="button" data-launch="runner"
+              class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-tr from-pink-500 to-cyan-400 text-white font-display font-extrabold text-xs shadow-lg shadow-pink-500/25 active:scale-95 transition">
+              🌆 Probar<br/>Runner
+            </button>
+          </div>
+        </div>
+
+        <!-- Misión Cruzada del Día -->
+        <div class="glass-card rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base">🎯</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white leading-tight">Misión Cruzada del Día</p>
+                <p class="text-[10px] text-slate-400">1 Trivia IA + 1 carrera en Roof Runner</p>
+              </div>
+            </div>
+            ${
+              mission.claimed
+                ? '<span class="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">✓ Cobrada</span>'
+                : canClaimMission
+                  ? `<button id="hub-claim-mission-btn" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[11px] font-black shadow active:scale-95 transition shrink-0">Reclamar +${mission.reward} ⚡</button>`
+                  : `<span class="text-[11px] font-extrabold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-2.5 py-1 rounded-lg tabular-nums shrink-0">${missionCount}/2 · +${mission.reward} ⚡</span>`
+            }
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-launch="trivia" class="px-2.5 py-1.5 rounded-xl bg-tg-bg/70 border ${mission.triviaDone ? 'border-emerald-400/40 text-emerald-300' : 'border-white/6 text-slate-300'} text-[11px] font-bold flex items-center justify-between">
+              <span>⚡ Trivia IA</span>
+              <span>${mission.triviaDone ? '✓' : 'Ir →'}</span>
+            </button>
+            <button type="button" data-launch="runner" class="px-2.5 py-1.5 rounded-xl bg-tg-bg/70 border ${mission.runnerDone ? 'border-emerald-400/40 text-emerald-300' : 'border-white/6 text-slate-300'} text-[11px] font-bold flex items-center justify-between">
+              <span>🌆 Roof Runner</span>
+              <span>${mission.runnerDone ? '✓' : 'Ir →'}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            ${[
+              { id: 'all', label: 'Todas (4)' },
+              { id: 'game', label: '🎮 Juegos' },
+              { id: 'utility', label: '🛠️ Utilidades' },
+            ]
+              .map(
+                (f) => `
+              <button type="button" data-filter="${f.id}"
+                class="hub-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                  filter === f.id
+                    ? 'bg-tg-primary/20 text-tg-primary border border-tg-primary/40'
+                    : 'glass-subtle text-slate-400 hover:text-white'
+                }">
+                ${f.label}
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+          <span class="text-[10px] font-bold text-slate-500">Nv. ${p.level || 1}</span>
+        </div>
+
+        <!-- Catálogo Bento de Apps -->
+        <div class="grid grid-cols-1 gap-2.5">
+          ${filteredApps
+            .map(
+              (app) => `
+            <button type="button" data-launch="${app.id}"
+              class="${app.cardClass} w-full text-left rounded-2xl p-3.5 transition hover:brightness-110 active:scale-[0.985] flex items-center justify-between gap-3 group">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr ${app.accentGrad} p-[1.5px] shrink-0 shadow-lg">
+                  <div class="w-full h-full rounded-[14px] bg-tg-bg/85 flex items-center justify-center text-2xl">
+                    ${app.icon}
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-display text-sm font-extrabold text-white tracking-tight">${escapeHTML(app.name)}</span>
+                    <span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${app.badgeClass}">
+                      ${app.badge}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-300/90 mt-0.5 leading-snug line-clamp-2">
+                    ${escapeHTML(app.tagline)}
+                  </p>
+                </div>
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-white/10 group-hover:bg-white/20 text-xs font-extrabold text-white shrink-0 transition">
+                Abrir
+              </div>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll('[data-launch]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.play('click');
+        triggerHaptic('light');
+        ctx.openApp(el.dataset.launch);
+      });
+    });
+
+    container.querySelectorAll('.hub-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundEngine.play('click');
+        triggerHaptic('selection');
+        filter = btn.dataset.filter;
+        renderExplore();
+      });
+    });
+
+    const claimBtn = container.querySelector('#hub-claim-mission-btn');
+    if (claimBtn) {
+      claimBtn.addEventListener('click', async () => {
+        claimBtn.disabled = true;
+        try {
+          const res = await api.claimDailyMission();
+          ctx.updateProfile(res.profile);
+          soundEngine.play('finish');
+          triggerHaptic('success');
+          launchConfetti({ particleCount: 45 });
+          ctx.showToast(res.message, '🎉');
+          renderExplore();
+        } catch (err) {
+          ctx.showToast(err.message, '⚠️');
+          claimBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  function renderProfile() {
+    const p = ctx.state.profile || {};
+    const ranking = ctx.state.hub?.globalRanking || [];
+    const name = ctx.getPlayerName();
+    const xpInLevel = (p.xp || 0) % 500;
+    const xpPct = Math.min(100, Math.round((xpInLevel / 500) * 100));
+
+    container.innerHTML = `
+      <div class="screen-enter space-y-3.5">
+        <!-- Pasaporte F3nix -->
+        <div class="glass-card rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-center gap-3">
+            <div id="hub-profile-avatar" class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-tg-primary to-tg-accent text-xl font-black text-white flex items-center justify-center shrink-0 ring-2 ring-tg-primary/40 shadow-lg">
+              ${escapeHTML(getInitial(name, 'J'))}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <input id="hub-name-input" type="text" maxlength="24" value="${escapeHTML(name)}" placeholder="Tu nombre..."
+                  class="w-full bg-transparent border-b border-white/10 focus:border-tg-primary text-base font-extrabold text-white outline-none py-0.5" />
+                ${p.isPro ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">PRO</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-400 font-semibold mt-1">
+                Pasaporte F3nix · Nivel ${p.level || 1} (${formatNum(p.xp)} XP)
+              </p>
+              <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                <div class="h-full bg-gradient-to-r from-tg-primary to-tg-accent rounded-full" style="width:${xpPct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-xl bg-tg-bg/70 border border-white/5 p-2.5 text-center">
+              <p class="text-[10px] font-bold uppercase text-slate-400">F3nix Coins</p>
+              <p class="font-display text-sm font-extrabold text-amber-400 mt-0.5 tabular-nums">⚡ ${formatNum(p.coins)}</p>
+            </div>
+            <div class="rounded-xl bg-tg-bg/70 border border-white/5 p-2.5 text-center">
+              <p class="text-[10px] font-bold uppercase text-slate-400">Racha</p>
+              <p class="font-display text-sm font-extrabold text-orange-400 mt-0.5 tabular-nums">🔥 ${p.dailyStreak || 0}d</p>
+            </div>
+            <div class="rounded-xl bg-tg-bg/70 border border-white/5 p-2.5 text-center">
+              <p class="text-[10px] font-bold uppercase text-slate-400">Récord Runner</p>
+              <p class="font-display text-sm font-extrabold text-pink-400 mt-0.5 tabular-nums">${formatNum(p.runnerBestDistance)}m</p>
+            </div>
+          </div>
+
+          <button id="hub-save-name-btn" type="button"
+            class="w-full py-2.5 rounded-xl glass-subtle hover:bg-tg-card-hover text-xs font-extrabold text-tg-primary transition active:scale-[0.98]">
+            Guardar nombre en todo el Hub
+          </button>
+        </div>
+
+        <!-- Ranking Global de la Comunidad -->
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-sm font-extrabold text-white">🏆 Ranking Global F3nix</h3>
+            <span class="text-[10px] font-bold text-slate-400">XP acumulado</span>
+          </div>
+          <div class="space-y-1.5 max-h-64 overflow-y-auto thin-scroll">
+            ${
+              ranking.length === 0
+                ? '<p class="text-xs text-slate-400 text-center py-4">Jugá tu primera partida para entrar al ranking.</p>'
+                : ranking
+                    .map((u, i) => {
+                      const isMe = u.userId === p.id;
+                      const medal = i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+                      return `
+                      <div class="flex items-center justify-between px-3 py-2 rounded-xl ${
+                        isMe ? 'bg-tg-primary/15 border border-tg-primary/40' : 'bg-tg-bg/65'
+                      }">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="text-xs font-black w-6 text-center shrink-0">${medal}</span>
+                          <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-tg-primary to-tg-accent text-[11px] font-black text-white flex items-center justify-center shrink-0">
+                            ${escapeHTML(getInitial(u.name, 'J'))}
+                          </div>
+                          <span class="text-xs font-bold truncate ${isMe ? 'text-tg-primary' : 'text-slate-100'}">
+                            ${escapeHTML(u.name)} ${u.isPro ? '⭐' : ''}
+                          </span>
+                        </div>
+                        <span class="text-xs font-black text-white tabular-nums shrink-0">Nv.${u.level} · ${formatNum(u.xp)} XP</span>
+                      </div>
+                    `;
+                    })
+                    .join('')
+            }
+          </div>
+        </div>
+      </div>
+    `;
+
+    const nameInput = container.querySelector('#hub-name-input');
+    const avatarEl = container.querySelector('#hub-profile-avatar');
+    nameInput.addEventListener('input', () => {
+      avatarEl.textContent = getInitial(nameInput.value || 'J', 'J');
+    });
+
+    container.querySelector('#hub-save-name-btn').addEventListener('click', async () => {
+      const val = nameInput.value.trim();
+      if (!val) return;
+      soundEngine.play('click');
+      ctx.setPlayerName(val);
+      try {
+        const res = await api.bootstrap(val, ctx.state.tgCtx?.chatInstance);
+        ctx.applyBootstrap(res);
+        ctx.showToast('Nombre actualizado en todas las apps', '✓');
+        renderProfile();
+      } catch (err) {
+        ctx.showToast(err.message, '⚠️');
+      }
+    });
+  }
+
+  function renderCommunity() {
+    const p = ctx.state.profile || {};
+    const labIdeas = ctx.state.hub?.labIdeas || [];
+    const totalVotes = Math.max(1, labIdeas.reduce((acc, i) => acc + (i.votes || 0), 0));
+    const comm = ctx.state.hub?.community || {};
+
+    container.innerHTML = `
+      <div class="screen-enter space-y-3.5">
+        <!-- Tarjeta Comunidad Oficial -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="font-display text-sm font-extrabold text-white flex items-center gap-1.5">
+              📣 Comunidad Oficial F3nix
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Enterate de cada app nueva, torneos semanales y ganá F3nix Coins de bienvenida.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="comm-channel-btn" type="button"
+              class="p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border ${p.community?.channelClaimed ? 'border-emerald-400/35' : 'border-tg-primary/40'} text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-white">📢 Canal Oficial</p>
+              <p class="text-[10px] ${p.community?.channelClaimed ? 'text-emerald-300' : 'text-amber-300'} font-bold mt-1">
+                ${p.community?.channelClaimed ? '✓ Bono cobrado' : 'Regalo +75 ⚡'}
+              </p>
+            </button>
+            <button id="comm-group-btn" type="button"
+              class="p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border ${p.community?.groupClaimed ? 'border-emerald-400/35' : 'border-tg-accent/40'} text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-white">💬 Grupo de Chat</p>
+              <p class="text-[10px] ${p.community?.groupClaimed ? 'text-emerald-300' : 'text-amber-300'} font-bold mt-1">
+                ${p.community?.groupClaimed ? '✓ Bono cobrado' : 'Regalo +75 ⚡'}
+              </p>
+            </button>
+          </div>
+
+          <button id="comm-share-hub-btn" type="button"
+            class="btn-hero w-full py-3 rounded-xl text-white font-display font-extrabold text-xs transition active:scale-[0.98]">
+            🚀 Invitar amigos a F3nix Hub
+          </button>
+        </div>
+
+        <!-- Laboratorio: Votá la próxima app -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-display text-sm font-extrabold text-white flex items-center gap-1.5">
+                🧪 Laboratorio · Votá la App #5
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Elegí qué construimos primero para la comunidad</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${labIdeas
+              .map((idea) => {
+                const pct = Math.round(((idea.votes || 0) / totalVotes) * 100);
+                return `
+                <button type="button" data-vote-idea="${escapeHTML(idea.id)}"
+                  class="lab-vote-btn w-full text-left p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border ${
+                    idea.votedByMe ? 'border-tg-primary/60 bg-tg-primary/10' : 'border-white/8'
+                  } transition active:scale-[0.99] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-xs font-extrabold text-white truncate">${escapeHTML(idea.title)}</span>
+                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300 shrink-0">${idea.badge}</span>
+                    </div>
+                    <span class="text-xs font-black ${idea.votedByMe ? 'text-tg-primary' : 'text-slate-300'} tabular-nums shrink-0">
+                      ${idea.votedByMe ? '★' : '☆'} ${idea.votes}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 leading-snug">${escapeHTML(idea.description)}</p>
+                  <div class="w-full h-1.5 rounded-full bg-white/8 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-tg-primary to-tg-accent transition-all duration-300" style="width:${pct}%"></div>
+                  </div>
+                </button>
+              `;
+              })
+              .join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    async function handleCommunityVisit(target, url) {
+      soundEngine.play('click');
+      triggerHaptic('medium');
+      if (url) {
+        openExternalTelegramLink(url);
+      }
+      try {
+        const res = await api.claimCommunityBonus(target);
+        ctx.updateProfile(res.profile);
+        if (!res.alreadyClaimed) {
+          soundEngine.play('powerup');
+          ctx.showToast(res.message, '🎁');
+        } else if (!url) {
+          ctx.showToast('Agregá COMMUNITY_CHANNEL_URL / GROUP_URL en Cloudflare cuando crees el canal', '📣');
+        }
+        renderCommunity();
+      } catch (err) {
+        ctx.showToast(err.message, '⚠️');
+      }
+    }
+
+    container.querySelector('#comm-channel-btn').addEventListener('click', () =>
+      handleCommunityVisit('channel', comm.channelUrl)
+    );
+    container.querySelector('#comm-group-btn').addEventListener('click', () =>
+      handleCommunityVisit('group', comm.groupUrl)
+    );
+
+    container.querySelector('#comm-share-hub-btn').addEventListener('click', async () => {
+      soundEngine.play('click');
+      triggerHaptic('medium');
+      const shareUrl = buildAppShareUrl({
+        botUsername: ctx.state.config.botUsername,
+        appShortName: ctx.state.config.appShortName,
+      });
+      const text = '🔥 Probá F3nix Hub en Telegram: Trivia Arena IA, Roof Runner con fantasmas, Quórum Express y Escudo Chat anti-estafas 👇';
+      await copyToClipboard(`${text}\n${shareUrl}`);
+      shareViaTelegram({ shareUrl, text });
+      ctx.showToast('Enlace de F3nix Hub listo para compartir', '🚀');
+    });
+
+    container.querySelectorAll('.lab-vote-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        soundEngine.play('click');
+        triggerHaptic('selection');
+        try {
+          const res = await api.toggleLabVote(btn.dataset.voteIdea);
+          ctx.state.hub.labIdeas = res.labIdeas;
+          ctx.showToast(res.voted ? '¡Voto registrado en el Laboratorio!' : 'Voto retirado', '🧪');
+          renderCommunity();
+        } catch (err) {
+          ctx.showToast(err.message, '⚠️');
+        }
+      });
+    });
+  }
+
+  render();
+
+  return {
+    setTab(tab) {
+      activeTab = tab;
+      ctx.hubTab = tab;
+      render();
+    },
+    onProfileUpdated() {
+      render();
+    },
+    unmount() {},
+  };
+}

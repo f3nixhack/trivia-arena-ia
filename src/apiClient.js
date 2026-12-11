@@ -1,5 +1,5 @@
 /**
- * Cliente HTTP tipado hacia `/api/*` (mismo dominio en Cloudflare Pages y dev local).
+ * Cliente HTTP unificado de F3nix Hub hacia `/api/*`.
  */
 import { getTelegramContext } from './telegram.js';
 
@@ -39,6 +39,7 @@ async function apiRequest(path, { method = 'GET', body = null, customName = '' }
 }
 
 export const api = {
+  // Core & Hub
   bootstrap(customName = '', chatInstance = null) {
     return apiRequest('/api/profile/bootstrap', {
       method: 'POST',
@@ -46,29 +47,36 @@ export const api = {
       body: { customName, chatInstance },
     });
   },
-
-  createRoom({ topic, difficulty, questionCount, mode, playerName, chatInstance }) {
-    return apiRequest('/api/rooms', {
-      method: 'POST',
-      customName: playerName,
-      body: { topic, difficulty, questionCount, mode, playerName, chatInstance },
-    });
+  claimDailyMission() {
+    return apiRequest('/api/hub/mission/claim', { method: 'POST', body: {} });
+  },
+  toggleLabVote(ideaId) {
+    return apiRequest('/api/hub/lab/vote', { method: 'POST', body: { ideaId } });
+  },
+  claimCommunityBonus(target) {
+    return apiRequest('/api/hub/community/claim', { method: 'POST', body: { target } });
+  },
+  selectRunnerSkin(skinId) {
+    return apiRequest('/api/hub/skin', { method: 'POST', body: { skinId } });
   },
 
+  // Trivia Arena IA
+  createRoom(payload) {
+    return apiRequest('/api/rooms', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
   getRoom(roomCode, playerName = '') {
     return apiRequest(`/api/rooms/${encodeURIComponent(roomCode)}`, {
       method: 'GET',
       customName: playerName,
     });
   },
-
   getDailyChallenge(playerName = '') {
-    return apiRequest('/api/daily', {
-      method: 'GET',
-      customName: playerName,
-    });
+    return apiRequest('/api/daily', { method: 'GET', customName: playerName });
   },
-
   submitScore(roomCode, payload) {
     return apiRequest(`/api/rooms/${encodeURIComponent(roomCode)}/score`, {
       method: 'POST',
@@ -76,25 +84,63 @@ export const api = {
       body: payload,
     });
   },
-
   usePowerup(type) {
-    return apiRequest('/api/powerups/use', {
+    return apiRequest('/api/powerups/use', { method: 'POST', body: { type } });
+  },
+
+  // Escudo Chat
+  getEscudoHistory() {
+    return apiRequest('/api/escudo/history', { method: 'GET' });
+  },
+  analyzeEscudo(text) {
+    return apiRequest('/api/escudo/analyze', { method: 'POST', body: { text } });
+  },
+
+  // Quórum Express
+  getRecentQuorum() {
+    return apiRequest('/api/quorum/recent', { method: 'GET' });
+  },
+  createQuorumEvent(payload) {
+    return apiRequest('/api/quorum/events', {
       method: 'POST',
-      body: { type },
+      customName: payload.creatorName || '',
+      body: payload,
+    });
+  },
+  getQuorumEvent(code) {
+    return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}`, { method: 'GET' });
+  },
+  rsvpQuorum(code, payload) {
+    return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}/rsvp`, {
+      method: 'POST',
+      customName: payload.memberName || '',
+      body: payload,
+    });
+  },
+  toggleQuorumPaid(code, targetUserId) {
+    return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}/paid`, {
+      method: 'POST',
+      body: { targetUserId },
     });
   },
 
+  // Roof Runner
+  getRunnerToday() {
+    return apiRequest('/api/runner/today', { method: 'GET' });
+  },
+  submitRunnerRun(payload) {
+    return apiRequest('/api/runner/run', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+
+  // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType) {
-    return apiRequest('/api/rewards/ad', {
-      method: 'POST',
-      body: { rewardType },
-    });
+    return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType } });
   },
-
   createStarsInvoice(productId) {
-    return apiRequest('/api/stars/invoice', {
-      method: 'POST',
-      body: { productId },
-    });
+    return apiRequest('/api/stars/invoice', { method: 'POST', body: { productId } });
   },
 };

@@ -62,6 +62,62 @@ async function fetchGeminiWithSmartRetry(url, options, maxRetries = 2) {
   }
 }
 
+export async function callGeminiJson({
+  systemInstruction,
+  userPrompt,
+  responseSchema,
+  env = {},
+  temperature = 0.4,
+}) {
+  const apiKey = (env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return null;
+  }
+
+  const preferredModel = (env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const candidateModels = [...new Set([preferredModel, ...FALLBACK_MODELS].filter(Boolean))];
+
+  const payload = {
+    contents: [{ parts: [{ text: userPrompt }] }],
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    generationConfig: {
+      temperature,
+      responseMimeType: 'application/json',
+      responseSchema,
+    },
+  };
+
+  let data = null;
+  let lastError = null;
+  for (const model of candidateModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    try {
+      data = await fetchGeminiWithSmartRetry(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+        break;
+      }
+    } catch (err) {
+      lastError = err;
+      if (String(err.message).includes('HTTP 401') || String(err.message).includes('HTTP 403')) {
+        throw err;
+      }
+    }
+  }
+
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw lastError || new Error('Gemini devolvió una respuesta vacía.');
+  }
+  return JSON.parse(rawText);
+}
+
 export async function generateTriviaWithGemini({ topic, difficulty = 'normal', questionCount = 10, env }) {
   const safeTopic = sanitizeTopic(topic);
   const count = questionCount === 5 ? 5 : 10;

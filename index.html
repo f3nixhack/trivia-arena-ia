@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070B14" />
-  <title>Trivia Arena IA — Telegram Mini App</title>
+  <title>F3nix Hub — Juegos y Utilidades para Telegram</title>
   <link rel="icon" type="image/png" href="/icon.png" />
-  <meta property="og:title" content="Trivia Arena IA — Desafío Grupal en Telegram" />
-  <meta property="og:description" content="Elegí cualquier tema, jugá 10 preguntas creadas con IA y desafiá a tu grupo en el podio real." />
+  <meta property="og:title" content="F3nix Hub — Trivia IA, Roof Runner, Quórum y Escudo Chat" />
+  <meta property="og:description" content="Tu comunidad de juegos y utilidades en Telegram con pasaporte único, rankings grupales e IA." />
   <meta property="og:image" content="/og-banner.png" />
 
   <!-- SDK oficial de Telegram Mini Apps -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <!-- Adsgram SDK opcional para Rewarded Ads en Telegram Mini Apps -->
+  <!-- Adsgram SDK para Rewarded Video Ads -->
   <script src="https://sad.adsgram.ai/js/sad.min.js" async></script>
 
   <!-- Tipografía Display + UI -->
@@ -21,42 +21,48 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
-<body class="arena-backdrop text-slate-50 font-sans antialiased selection:bg-tg-primary selection:text-white overflow-x-hidden">
+<body data-app="hub" class="arena-backdrop text-slate-50 font-sans antialiased selection:bg-tg-primary selection:text-white overflow-x-hidden">
   <div id="app-container" class="w-full max-w-md mx-auto min-h-[var(--tg-viewport-stable-height,100dvh)] flex flex-col justify-between px-4 py-3 sm:p-5 relative">
 
-    <!-- CABECERA PREMIUM -->
-    <header class="flex items-center justify-between py-1.5 mb-3 shrink-0">
-      <button id="header-home-btn" type="button" class="flex items-center gap-2.5 text-left group active:opacity-80 transition">
+    <!-- CABECERA UNIFICADA DEL HUB -->
+    <header class="flex items-center justify-between py-1 mb-3 shrink-0 gap-2">
+      <button id="header-home-btn" type="button" class="flex items-center gap-2.5 text-left group active:opacity-80 transition min-w-0">
         <div class="relative w-10 h-10 rounded-2xl p-[1.5px] bg-gradient-to-tr from-tg-primary via-tg-accent to-tg-warning shadow-lg shadow-tg-primary/20 shrink-0">
-          <img src="/icon.png" alt="Trivia Arena IA" class="w-full h-full rounded-[14px] object-cover bg-tg-bg" />
+          <img src="/icon.png" alt="F3nix Hub" class="w-full h-full rounded-[14px] object-cover bg-tg-bg" />
         </div>
-        <div>
-          <h1 class="font-display text-[17px] font-extrabold tracking-tight leading-none flex items-center gap-1.5 text-white">
-            Trivia Arena
-            <span class="text-[10px] font-extrabold tracking-wider px-1.5 py-0.5 rounded-md bg-gradient-to-r from-tg-primary/25 to-tg-accent/25 border border-tg-primary/40 text-tg-primary">
-              IA
+        <div class="min-w-0">
+          <h1 class="font-display text-[16px] font-extrabold tracking-tight leading-none flex items-center gap-1.5 text-white">
+            <span id="header-brand-title" class="truncate">F3nix Hub</span>
+            <span id="header-brand-tag" class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-tg-primary/20 border border-tg-primary/40 text-tg-primary shrink-0">
+              APP
             </span>
           </h1>
-          <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium mt-1 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-tg-success shadow-[0_0_8px_#10B981]"></span>
-            <span id="group-badge-text" class="truncate max-w-[165px]">Salas reales de Telegram</span>
+          <p class="text-[11px] text-slate-400 font-medium mt-1 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-tg-success shadow-[0_0_8px_#10B981] shrink-0"></span>
+            <span id="header-subtitle-text" class="truncate">Comunidad Telegram</span>
           </p>
         </div>
       </button>
 
-      <div class="flex items-center gap-1.5">
-        <!-- Botón Tienda / Stars -->
-        <button id="open-shop-btn" type="button" aria-label="Tienda y comodines"
-          class="h-9 px-3 rounded-xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 hover:from-amber-500/25 hover:to-orange-500/25 border border-amber-400/35 text-amber-300 text-xs font-extrabold transition active:scale-95 flex items-center gap-1.5 shadow-sm">
-          <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Botón App Switcher (⊞) -->
+        <button id="open-switcher-btn" type="button" aria-label="Cambiar de app"
+          class="h-9 w-9 rounded-xl glass-subtle hover:bg-tg-card-hover text-slate-200 hover:text-white transition active:scale-95 flex items-center justify-center" title="Todas las apps">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
           </svg>
-          <span id="header-pro-label">Tienda</span>
+        </button>
+
+        <!-- Píldora F3nix Coins + Tienda PRO -->
+        <button id="open-shop-btn" type="button" aria-label="Tienda y F3nix Coins"
+          class="h-9 px-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 hover:from-amber-500/25 hover:to-orange-500/25 border border-amber-400/35 text-amber-300 text-xs font-extrabold transition active:scale-95 flex items-center gap-1">
+          <span>⚡</span>
+          <span id="header-coins-label" class="tabular-nums">50</span>
         </button>
 
         <!-- Botón de sonido -->
         <button id="sound-toggle-btn" type="button" aria-label="Alternar sonido"
-          class="w-9 h-9 rounded-xl glass-subtle text-slate-300 hover:text-white hover:border-slate-500/40 transition active:scale-95 flex items-center justify-center">
+          class="w-9 h-9 rounded-xl glass-subtle text-slate-300 hover:text-white transition active:scale-95 flex items-center justify-center">
           <svg id="sound-on-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           </svg>
@@ -68,441 +74,124 @@
     </header>
 
     <!-- TOAST NOTIFICACIÓN (estilo píldora superior) -->
-    <div id="toast-box" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2 w-[90%] max-w-sm">
+    <div id="toast-box" class="fixed top-3 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2 w-[90%] max-w-sm">
       <div class="glass-card border-tg-primary/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold">
         <span id="toast-icon" class="text-base shrink-0">⚡</span>
         <span id="toast-message" class="leading-snug">Mensaje</span>
       </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- PANTALLA 1: HOME HUB                                      -->
-    <!-- ========================================================= -->
-    <main id="screen-home" class="screen-enter flex-1 flex flex-col justify-between gap-3.5 pb-2">
-      <div class="space-y-3.5">
+    <!-- CONTENEDOR DINÁMICO DE LA APP ACTIVA (Hub / Trivia / Runner / Quórum / Escudo) -->
+    <main id="app-viewport" class="flex-1 flex flex-col justify-between pb-2"></main>
 
-        <!-- Tarjeta compacta de Perfil + Métricas -->
-        <div class="glass-card rounded-2xl p-3 space-y-2.5">
-          <div class="flex items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <div id="profile-avatar-circle" class="w-9 h-9 rounded-full bg-gradient-to-tr from-tg-primary to-tg-accent text-sm font-black text-white flex items-center justify-center shrink-0 ring-2 ring-tg-primary/35">
-                J
-              </div>
-              <div class="min-w-0 flex-1">
-                <label for="player-name" class="sr-only">Tu nombre en el ranking</label>
-                <div class="flex items-center gap-1.5">
-                  <input type="text" id="player-name" maxlength="24" placeholder="Tu nombre..."
-                    class="w-full bg-transparent border-b border-transparent focus:border-tg-primary/60 text-sm font-extrabold text-white placeholder-slate-500 outline-none py-0.5 transition" />
-                  <svg class="w-3.5 h-3.5 text-slate-500 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                  </svg>
-                </div>
-                <p id="profile-level-text" class="text-[11px] font-semibold text-slate-400 leading-none mt-0.5">
-                  Nivel 1 · 0 XP
-                </p>
-              </div>
-            </div>
-            <button id="home-powerups-pill" type="button"
-              class="px-2.5 py-1.5 rounded-xl bg-tg-accent/15 hover:bg-tg-accent/25 border border-tg-accent/35 text-xs font-extrabold text-violet-300 transition active:scale-95 flex items-center gap-1 shrink-0">
-              <span>✨</span>
-              <span id="home-powerups-total">5</span>
-            </button>
-          </div>
+    <!-- BARRA INFERIOR FIJA DEL HUB (solo visible en la Tienda) -->
+    <nav id="hub-bottom-nav" class="sticky bottom-2 z-30 mt-3 glass-card rounded-2xl p-1.5 grid grid-cols-3 gap-1 shrink-0">
+      <button type="button" data-hub-tab="explore"
+        class="hub-tab-btn py-2 px-2 rounded-xl text-[11px] font-extrabold transition flex flex-col items-center justify-center gap-0.5 bg-tg-primary/20 text-tg-primary border border-tg-primary/35">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+        </svg>
+        <span>Explorar</span>
+      </button>
+      <button type="button" data-hub-tab="profile"
+        class="hub-tab-btn py-2 px-2 rounded-xl text-[11px] font-bold transition flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white border border-transparent">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+        <span>Perfil</span>
+      </button>
+      <button type="button" data-hub-tab="community"
+        class="hub-tab-btn py-2 px-2 rounded-xl text-[11px] font-bold transition flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white border border-transparent">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Comunidad</span>
+      </button>
+    </nav>
 
-          <div class="grid grid-cols-2 gap-2 pt-0.5">
-            <div class="rounded-xl bg-tg-bg/65 border border-white/5 px-3 py-2 flex items-center justify-between">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Racha</span>
-              <span id="home-streak" class="text-xs font-extrabold text-amber-400 tabular-nums">🔥 0 días</span>
-            </div>
-            <div class="rounded-xl bg-tg-bg/65 border border-white/5 px-3 py-2 flex items-center justify-between">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trivias IA</span>
-              <span id="home-creations-left" class="text-xs font-extrabold text-tg-primary tabular-nums">3 / 3 hoy</span>
-            </div>
+    <!-- ========================================================= -->
+    <!-- BOTTOM SHEET: APP SWITCHER (⊞)                            -->
+    <!-- ========================================================= -->
+    <div id="switcher-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+      <div class="sheet-enter w-full max-w-md bg-[#0B1120] border-t sm:border border-white/12 rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 max-h-[85dvh] overflow-y-auto thin-scroll shadow-2xl">
+        <div class="w-10 h-1 rounded-full bg-white/15 mx-auto -mt-1 mb-1 sm:hidden"></div>
+        <div class="flex items-center justify-between border-b border-white/8 pb-3">
+          <div>
+            <h3 class="font-display text-base font-extrabold text-white flex items-center gap-1.5">⊞ Cambiar de App</h3>
+            <p class="text-[11px] text-slate-400">Tu perfil, F3nix Coins y PRO viajan con vos</p>
           </div>
+          <button id="close-switcher-btn" type="button" class="w-8 h-8 rounded-xl glass-subtle text-slate-400 hover:text-white font-bold flex items-center justify-center">✕</button>
         </div>
 
-        <!-- Evento Destacado: Reto Diario Global -->
-        <button id="daily-challenge-btn" type="button"
-          class="glass-featured w-full text-left rounded-2xl p-3.5 transition hover:brightness-110 active:scale-[0.985] flex items-center justify-between gap-3 group">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-400/25 to-violet-500/30 border border-amber-400/35 flex items-center justify-center text-xl shrink-0 shadow-inner">
-              🏆
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="font-display text-sm font-extrabold text-white tracking-tight">Reto Diario Global</span>
-                <span id="daily-status-badge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  HOY · GRATIS
-                </span>
-              </div>
-              <p class="text-[11px] text-slate-300/90 truncate mt-0.5">
-                Mismas 10 preguntas hoy · Sumá racha
-              </p>
+        <button id="switcher-go-hub-btn" type="button"
+          class="w-full p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border border-tg-primary/35 flex items-center justify-between transition active:scale-[0.98]">
+          <div class="flex items-center gap-3">
+            <img src="/icon.png" alt="Hub" class="w-9 h-9 rounded-xl object-cover" />
+            <div class="text-left">
+              <p class="text-xs font-extrabold text-white">Inicio · F3nix Hub</p>
+              <p class="text-[10px] text-slate-400">Tienda, Misiones Diarias y Laboratorio</p>
             </div>
           </div>
-          <div class="w-8 h-8 rounded-xl bg-white/10 group-hover:bg-white/15 flex items-center justify-center text-white shrink-0 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-          </div>
+          <span class="text-xs font-extrabold text-tg-primary">Ir →</span>
         </button>
 
-        <!-- Estudio de Nueva Partida -->
-        <div class="glass-card rounded-2xl p-3.5 space-y-3.5">
-          <!-- Segmented Control de Modo -->
-          <div class="bg-tg-bg/80 border border-white/5 rounded-xl p-1 grid grid-cols-2 gap-1">
-            <button id="mode-group-btn" type="button"
-              class="py-2 px-3 rounded-lg text-xs font-extrabold transition bg-gradient-to-r from-tg-primary to-sky-500 text-white shadow-md shadow-tg-primary/25 flex items-center justify-center gap-1.5">
-              <span>👥</span> Desafío Grupal
-            </button>
-            <button id="mode-practice-btn" type="button"
-              class="py-2 px-3 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
-              <span>🤖</span> Práctica IA
-            </button>
-          </div>
-
-          <!-- Input de Tema + Botón Sorpresa -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label for="topic-input" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Tema de la arena
-              </label>
-              <button id="random-topic-btn" type="button"
-                class="text-[11px] font-bold text-tg-primary hover:text-sky-300 transition flex items-center gap-1 active:scale-95">
-                <span>🎲</span> Sorprendeme
-              </button>
-            </div>
-
-            <div class="relative">
-              <input type="text" id="topic-input" maxlength="60" placeholder="Ej. Rock Argentino, Marvel, Fútbol 90s..."
-                class="w-full bg-tg-bg/85 border border-slate-700/70 focus:border-tg-primary focus:ring-2 focus:ring-tg-primary/20 rounded-xl pl-3.5 pr-10 py-3 text-sm font-semibold text-white placeholder-slate-500 outline-none transition" />
-              <svg class="w-4 h-4 text-tg-primary/70 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-              </svg>
-            </div>
-
-            <div class="grid grid-cols-2 gap-1.5">
-              <button type="button" data-topic="Fútbol Mundial"
-                class="topic-chip text-left px-3 py-2 rounded-xl bg-tg-bg/65 hover:bg-tg-card-hover border border-white/6 hover:border-tg-primary/45 text-xs font-semibold text-slate-200 transition active:scale-95 flex items-center gap-2">
-                <span>⚽</span> Fútbol Mundial
-              </button>
-              <button type="button" data-topic="Cine de Ciencia Ficción"
-                class="topic-chip text-left px-3 py-2 rounded-xl bg-tg-bg/65 hover:bg-tg-card-hover border border-white/6 hover:border-tg-primary/45 text-xs font-semibold text-slate-200 transition active:scale-95 flex items-center gap-2">
-                <span>🚀</span> Cine Sci-Fi
-              </button>
-              <button type="button" data-topic="Historia Universal"
-                class="topic-chip text-left px-3 py-2 rounded-xl bg-tg-bg/65 hover:bg-tg-card-hover border border-white/6 hover:border-tg-primary/45 text-xs font-semibold text-slate-200 transition active:scale-95 flex items-center gap-2">
-                <span>🏛️</span> Historia
-              </button>
-              <button type="button" data-topic="Música y Rock"
-                class="topic-chip text-left px-3 py-2 rounded-xl bg-tg-bg/65 hover:bg-tg-card-hover border border-white/6 hover:border-tg-primary/45 text-xs font-semibold text-slate-200 transition active:scale-95 flex items-center gap-2">
-                <span>🎸</span> Música y Rock
-              </button>
-            </div>
-          </div>
-
-          <!-- Dificultad y Duración -->
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Dificultad</span>
-              <div class="grid grid-cols-3 gap-1 bg-tg-bg/80 p-1 rounded-xl border border-white/5">
-                <button type="button" data-difficulty="facil" class="diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 transition">Fácil</button>
-                <button type="button" data-difficulty="normal" class="diff-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary border border-tg-primary/30 transition">Normal</button>
-                <button type="button" data-difficulty="experto" class="diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 transition">Pro</button>
-              </div>
-            </div>
-            <div>
-              <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Preguntas</span>
-              <div class="grid grid-cols-2 gap-1 bg-tg-bg/80 p-1 rounded-xl border border-white/5">
-                <button type="button" data-count="5" class="count-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 transition">5</button>
-                <button type="button" data-count="10" class="count-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary border border-tg-primary/30 transition">10</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Botón Principal Hero -->
-          <div class="pt-0.5 space-y-1.5">
-            <button id="start-btn" type="button"
-              class="btn-hero w-full py-3.5 px-5 rounded-xl text-white font-display font-extrabold text-[15px] tracking-tight transition transform active:scale-[0.98] flex items-center justify-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              <span id="start-btn-text">Crear Sala con IA y Jugar</span>
-            </button>
-            <p id="mode-helper-text" class="text-[11px] text-center text-slate-400">
-              Crea una sala real con enlace directo para retar a tu grupo.
-            </p>
-          </div>
-        </div>
-
-        <!-- Unirse a sala existente -->
-        <div class="glass-subtle rounded-2xl p-2.5 flex items-center gap-2">
-          <div class="w-8 h-8 rounded-xl bg-tg-primary/10 border border-tg-primary/25 flex items-center justify-center text-tg-primary shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-            </svg>
-          </div>
-          <input type="text" id="join-code-input" maxlength="14" placeholder="Código de sala (ej. A7K9P2)"
-            class="flex-1 bg-transparent text-xs font-bold uppercase tracking-wider text-white placeholder-slate-500 outline-none" />
-          <button id="join-room-btn" type="button"
-            class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-tg-primary text-xs font-extrabold text-white transition active:scale-95 shrink-0">
-            Entrar
-          </button>
-        </div>
-
-        <!-- Liga Semanal del Grupo -->
-        <div id="weekly-league-card" class="hidden glass-card rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="font-display text-xs font-extrabold text-white flex items-center gap-1.5">
-              🏅 Liga Semanal del Grupo
-            </span>
-            <span class="text-[10px] font-semibold text-slate-400">Reinicia los lunes</span>
-          </div>
-          <div id="weekly-league-list" class="space-y-1.5"></div>
-        </div>
-
+        <div id="switcher-apps-grid" class="grid grid-cols-2 gap-2"></div>
       </div>
-    </main>
+    </div>
 
     <!-- ========================================================= -->
-    <!-- PANTALLA 2: CARGA CINEMÁTICA                              -->
-    <!-- ========================================================= -->
-    <section id="screen-loading" class="hidden screen-enter flex-1 flex flex-col items-center justify-center text-center px-5 py-10">
-      <div class="relative w-28 h-28 mb-7 flex items-center justify-center">
-        <div class="absolute inset-0 rounded-full bg-tg-primary/15 blur-xl animate-pulse"></div>
-        <div class="absolute inset-0 rounded-full border-2 border-white/10"></div>
-        <div class="absolute inset-0 rounded-full border-2 border-t-tg-primary border-r-tg-accent border-b-transparent border-l-transparent animate-spin"></div>
-        <div class="w-16 h-16 rounded-2xl p-[1.5px] bg-gradient-to-tr from-tg-primary to-tg-accent shadow-2xl">
-          <img src="/icon.png" alt="Cargando" class="w-full h-full rounded-[14px] object-cover" />
-        </div>
-      </div>
-
-      <h2 class="font-display text-xl font-extrabold text-white mb-2 tracking-tight">Armando tu Arena</h2>
-      <p id="loading-topic-label" class="text-xs font-extrabold text-tg-primary bg-tg-primary/15 border border-tg-primary/30 px-3.5 py-1.5 rounded-full mb-4">
-        Tema
-      </p>
-      <p id="loading-status-text" class="text-xs text-slate-400 max-w-xs leading-relaxed mb-6">
-        Gemini está creando preguntas y datos curiosos...
-      </p>
-
-      <div class="w-48 h-1.5 rounded-full bg-white/10 overflow-hidden relative">
-        <div class="loading-shimmer absolute inset-y-0 left-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-tg-primary to-tg-accent"></div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- PANTALLA 3: ARENA EN VIVO                                 -->
-    <!-- ========================================================= -->
-    <section id="screen-game" class="hidden screen-enter flex-1 flex flex-col justify-between gap-2.5 py-1">
-
-      <!-- Mini Ranking Superior -->
-      <div class="glass-card rounded-2xl p-2.5">
-        <div class="flex items-center justify-between px-1 mb-1.5 gap-2">
-          <span id="live-mode-label" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-tg-success animate-pulse"></span>
-            Sala real
-          </span>
-          <span id="live-topic-badge" class="text-[10px] font-bold text-tg-primary truncate max-w-[175px]">
-            Tema
-          </span>
-        </div>
-        <div id="live-leaderboard" class="grid grid-cols-4 gap-1.5"></div>
-      </div>
-
-      <!-- Rastreador Segmentado + Reloj + Racha -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <span id="question-counter" class="text-[11px] font-extrabold text-slate-200 glass-subtle px-2.5 py-1 rounded-lg tabular-nums">
-              1/10
-            </span>
-            <span id="streak-badge" class="hidden text-[11px] font-black px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/45 streak-glow">
-              🔥 x1.2
-            </span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span id="double-active-badge" class="hidden text-[10px] font-black px-2 py-0.5 rounded-md bg-violet-500/25 text-violet-300 border border-violet-400/50">
-              ⚡ x2 ACTIVO
-            </span>
-            <span id="timer-text" class="text-sm font-black text-tg-primary tabular-nums bg-tg-primary/15 border border-tg-primary/30 px-2.5 py-0.5 rounded-lg">
-              15.0s
-            </span>
-          </div>
-        </div>
-
-        <!-- Barra de tiempo fluida -->
-        <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/5">
-          <div id="timer-bar" class="h-full bg-gradient-to-r from-tg-primary to-tg-accent rounded-full transition-all duration-75 ease-linear" style="width: 100%;"></div>
-        </div>
-
-        <!-- Puntos de progreso de cada pregunta -->
-        <div id="question-progress-dots" class="flex items-center gap-1"></div>
-      </div>
-
-      <!-- Tarjeta Spotlight de Pregunta -->
-      <div id="question-card" class="glass-card rounded-2xl px-4 py-5 my-auto flex flex-col justify-center min-h-[112px] relative overflow-hidden">
-        <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-tg-primary/50 to-transparent"></div>
-        <p id="question-text" class="font-display text-[17px] sm:text-lg font-extrabold text-white leading-snug text-center tracking-tight">
-          Cargando pregunta...
-        </p>
-      </div>
-
-      <!-- 4 Opciones Táctiles -->
-      <div id="options-container" class="space-y-2"></div>
-
-      <!-- Dock de Comodines -->
-      <div id="powerups-bar" class="grid grid-cols-3 gap-2 pt-0.5">
-        <button id="pu-5050-btn" type="button"
-          class="py-2 px-2 rounded-xl glass-subtle hover:bg-tg-card-hover text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none">
-          <span>🎯 50/50</span>
-          <span id="pu-5050-qty" class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-tg-primary/20 text-tg-primary leading-none">0</span>
-        </button>
-        <button id="pu-time-btn" type="button"
-          class="py-2 px-2 rounded-xl glass-subtle hover:bg-tg-card-hover text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none">
-          <span>⏱️ +5s</span>
-          <span id="pu-time-qty" class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 leading-none">0</span>
-        </button>
-        <button id="pu-x2-btn" type="button"
-          class="py-2 px-2 rounded-xl glass-subtle hover:bg-tg-card-hover text-xs font-extrabold text-slate-200 flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none">
-          <span>⚡ x2</span>
-          <span id="pu-x2-qty" class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-violet-500/20 text-violet-300 leading-none">0</span>
-        </button>
-      </div>
-
-      <!-- Feedback + Micro-dato curioso -->
-      <div class="min-h-[48px] flex flex-col items-center justify-center text-center px-1">
-        <p id="round-feedback" class="text-xs font-bold text-slate-400 transition-all">
-          Respondé rápido para encadenar rachas multiplicadoras
-        </p>
-        <p id="round-fact" class="hidden screen-enter text-[11px] text-slate-200 mt-1.5 leading-snug glass-subtle border-tg-primary/30 rounded-xl px-3 py-2 w-full">
-        </p>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- PANTALLA 4: PODIO Y RETO VIRAL                            -->
-    <!-- ========================================================= -->
-    <section id="screen-results" class="hidden screen-enter flex-1 flex flex-col justify-between gap-3.5 py-1">
-      <div class="space-y-3.5">
-        <div class="text-center">
-          <div class="flex items-center justify-center gap-1.5 mb-2">
-            <span id="result-badge" class="inline-block text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35">
-              🏆 Partida Finalizada
-            </span>
-          </div>
-          <h2 id="result-headline" class="font-display text-2xl font-extrabold text-white leading-tight tracking-tight">
-            ¡Gran partida!
-          </h2>
-          <p id="result-topic-sub" class="text-xs text-slate-400 mt-1"></p>
-          <div id="result-room-meta" class="mt-2 inline-flex items-center gap-2 text-[11px] font-bold glass-subtle rounded-full px-3.5 py-1 text-slate-300">
-            <span>Sala <strong id="result-room-code" class="text-tg-primary tracking-wider">------</strong></span>
-            <span class="text-slate-600">•</span>
-            <span id="result-source-label">Gemini IA</span>
-          </div>
-        </div>
-
-        <!-- Podio Top 3 con estética metálica -->
-        <div id="podium-container" class="grid grid-cols-3 gap-2 items-end pt-3 pb-1 px-1"></div>
-
-        <!-- Tabla de ranking real -->
-        <div class="glass-card rounded-2xl p-3 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Ranking de la sala</span>
-            <button id="refresh-leaderboard-btn" type="button" class="text-[11px] font-bold text-tg-primary hover:text-sky-300 transition flex items-center gap-1">
-              ↻ Actualizar
-            </button>
-          </div>
-          <div id="full-ranking-list" class="space-y-1.5 max-h-40 overflow-y-auto thin-scroll"></div>
-        </div>
-
-        <!-- 4 Métricas Personales -->
-        <div class="grid grid-cols-4 gap-1.5">
-          <div class="glass-subtle rounded-2xl p-2.5 text-center">
-            <p class="text-[10px] text-slate-400 font-semibold">Puntaje</p>
-            <p id="stat-score" class="font-display text-sm font-extrabold text-tg-primary mt-0.5 tabular-nums">0</p>
-          </div>
-          <div class="glass-subtle rounded-2xl p-2.5 text-center">
-            <p class="text-[10px] text-slate-400 font-semibold">Aciertos</p>
-            <p id="stat-correct" class="font-display text-sm font-extrabold text-emerald-400 mt-0.5 tabular-nums">0/10</p>
-          </div>
-          <div class="glass-subtle rounded-2xl p-2.5 text-center">
-            <p class="text-[10px] text-slate-400 font-semibold">Velocidad</p>
-            <p id="stat-avg-time" class="font-display text-sm font-extrabold text-violet-400 mt-0.5 tabular-nums">0.0s</p>
-          </div>
-          <div class="glass-subtle rounded-2xl p-2.5 text-center">
-            <p class="text-[10px] text-slate-400 font-semibold">Racha</p>
-            <p id="stat-streak" class="font-display text-sm font-extrabold text-amber-400 mt-0.5 tabular-nums">🔥 0</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Botones Finales -->
-      <div class="space-y-2 pt-1">
-        <button id="share-challenge-btn" type="button"
-          class="btn-hero w-full py-3.5 px-4 rounded-xl text-white font-display font-extrabold text-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-          </svg>
-          Desafiar al grupo en Telegram
-        </button>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button id="copy-room-link-btn" type="button"
-            class="py-3 px-3 rounded-xl glass-subtle hover:bg-tg-card-hover text-slate-200 font-bold text-xs transition active:scale-[0.98]">
-            📋 Copiar enlace
-          </button>
-          <button id="play-again-btn" type="button"
-            class="py-3 px-3 rounded-xl glass-subtle hover:bg-tg-card-hover text-slate-200 font-bold text-xs transition active:scale-[0.98]">
-            🔄 Nueva partida
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- BOTTOM SHEET NATIVO: TIENDA (REWARDED ADS + STARS)        -->
+    <!-- BOTTOM SHEET: TIENDA (ADSGRAM REWARDED + TELEGRAM STARS)  -->
     <!-- ========================================================= -->
     <div id="shop-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
       <div class="sheet-enter w-full max-w-md bg-[#0B1120] border-t sm:border border-white/12 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[88dvh] overflow-y-auto thin-scroll shadow-2xl">
-        <!-- Handle táctil estilo iOS/Telegram -->
         <div class="w-10 h-1 rounded-full bg-white/15 mx-auto -mt-1 mb-1 sm:hidden"></div>
 
         <div class="flex items-center justify-between border-b border-white/8 pb-3">
           <div>
             <h3 class="font-display text-base font-extrabold text-white flex items-center gap-1.5">
-              ⭐ Tienda Arena & Extras
+              ⭐ Tienda F3nix & Extras
             </h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">Sumá comodines gratis o pasate a Arena PRO</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Un solo Pase PRO desbloquea beneficios en las 4 apps</p>
           </div>
           <button id="close-shop-btn" type="button"
-            class="w-8 h-8 rounded-xl glass-subtle text-slate-400 hover:text-white font-bold flex items-center justify-center transition">
+            class="w-8 h-8 rounded-xl glass-subtle text-slate-400 hover:text-white font-bold flex items-center justify-center">
             ✕
           </button>
         </div>
 
-        <!-- Sección 1: Gratis con anuncio corto -->
+        <!-- Gratis con Adsgram Rewarded Video -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
-              🎬 Gratis con anuncio corto
+              🎬 Gratis mirando un anuncio corto
             </span>
             <span id="shop-ads-left" class="text-[10px] font-bold text-slate-400">6/6 hoy</span>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" data-ad-reward="creation"
-              class="ad-reward-btn p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-400/30 text-left transition active:scale-95">
+              class="ad-reward-btn p-2.5 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-400/30 text-left transition active:scale-95">
               <p class="text-xs font-extrabold text-white">🧠 +1 Trivia IA</p>
               <p class="text-[10px] text-slate-300/80 mt-0.5">Creá otra sala hoy</p>
             </button>
+            <button type="button" data-ad-reward="escudo"
+              class="ad-reward-btn p-2.5 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/15 border border-cyan-400/30 text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-white">🛡️ +2 Escudo Chat</p>
+              <p class="text-[10px] text-slate-300/80 mt-0.5">Más análisis anti-estafa</p>
+            </button>
             <button type="button" data-ad-reward="fiftyFifty"
-              class="ad-reward-btn p-3 rounded-2xl bg-sky-500/10 hover:bg-sky-500/15 border border-sky-400/30 text-left transition active:scale-95">
-              <p class="text-xs font-extrabold text-white">🎯 +1 Comodín 50/50</p>
+              class="ad-reward-btn p-2.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500/15 border border-sky-400/30 text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-white">🎯 +1 50/50 Trivia</p>
               <p class="text-[10px] text-slate-300/80 mt-0.5">Eliminá 2 opciones</p>
+            </button>
+            <button type="button" data-ad-reward="coins"
+              class="ad-reward-btn p-2.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-400/30 text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-white">⚡ +75 Coins</p>
+              <p class="text-[10px] text-slate-300/80 mt-0.5">Para skins y extras</p>
             </button>
           </div>
         </div>
 
-        <!-- Sección 2: Telegram Stars -->
+        <!-- Telegram Stars -->
         <div class="space-y-2">
           <span class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
             ⭐ Con Telegram Stars
