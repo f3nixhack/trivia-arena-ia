@@ -62,7 +62,7 @@ Mini App de Telegram rápida, segura y lista para crecer y monetizar sin gastar 
    - **Build output directory:** `dist`
 4. En **Settings → Environment Variables (Production)** agregá tus secretos:
    - `GEMINI_API_KEY`
-   - `GEMINI_MODEL` = `gemini-2.5-flash`
+   - `GEMINI_MODEL` = `gemini-flash-lite-latest`
    - `TELEGRAM_BOT_TOKEN`
    - `TELEGRAM_BOT_USERNAME` = `tu_bot_sin_arroba`
    - `TELEGRAM_APP_SHORT_NAME` = `jugar`

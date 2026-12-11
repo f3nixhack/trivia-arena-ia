@@ -3,7 +3,13 @@
  * Incluye sanitización contra prompt-injection, reintentos inteligentes y banco de respaldo local.
  */
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-flash-lite-latest';
+const FALLBACK_MODELS = [
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+];
 
 const DIFFICULTY_PROMPTS = {
   facil: 'Nivel FÁCIL: preguntas populares, divertidas y accesibles para todo público.',
@@ -30,15 +36,15 @@ export function normalizeTopicKey(topic) {
     .trim();
 }
 
-async function fetchGeminiWithSmartRetry(url, options, maxRetries = 3) {
-  let delay = 900;
+async function fetchGeminiWithSmartRetry(url, options, maxRetries = 2) {
+  let delay = 650;
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       const response = await fetch(url, options);
       if (response.ok) {
         return await response.json();
       }
-      // No reintentar errores del cliente (clave inválida, payload inválido, bloqueado)
+      // No reintentar errores del cliente (clave inválida, 404 modelo no existe, payload inválido)
       if (response.status >= 400 && response.status < 500 && response.status !== 429) {
         const errBody = await response.text().catch(() => '');
         throw new Error(`Gemini HTTP ${response.status}: ${errBody.slice(0, 180)}`);
@@ -61,7 +67,7 @@ export async function generateTriviaWithGemini({ topic, difficulty = 'normal', q
   const count = questionCount === 5 ? 5 : 10;
   const safeDifficulty = DIFFICULTY_PROMPTS[difficulty] ? difficulty : 'normal';
   const apiKey = (env.GEMINI_API_KEY || '').trim();
-  const model = (env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const preferredModel = (env.GEMINI_MODEL || DEFAULT_MODEL).trim();
 
   // Si todavía no se configuró GEMINI_API_KEY, usar banco curado de demostración para poder probar al instante
   if (!apiKey) {
@@ -71,7 +77,8 @@ export async function generateTriviaWithGemini({ topic, difficulty = 'normal', q
     };
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  // Lista ordenada sin duplicados: modelo preferido primero + respaldos gratuitos automáticos
+  const candidateModels = [...new Set([preferredModel, ...FALLBACK_MODELS].filter(Boolean))];
 
   const systemInstruction = `Eres un anfitrión experto de trivias rápidas en español para grupos de Telegram.
 Reglas obligatorias e inquebrantables:
@@ -120,18 +127,34 @@ Reglas obligatorias e inquebrantables:
     },
   };
 
-  const data = await fetchGeminiWithSmartRetry(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify(payload),
-  });
+  let data = null;
+  let lastError = null;
+  for (const model of candidateModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    try {
+      data = await fetchGeminiWithSmartRetry(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+        break;
+      }
+    } catch (err) {
+      lastError = err;
+      // Si la API Key fue rechazada (401/403), no seguir probando otros modelos
+      if (String(err.message).includes('HTTP 401') || String(err.message).includes('HTTP 403')) {
+        throw err;
+      }
+    }
+  }
 
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawText) {
-    throw new Error('Gemini devolvió una respuesta vacía.');
+    throw lastError || new Error('Gemini devolvió una respuesta vacía.');
   }
 
   const parsed = JSON.parse(rawText);
