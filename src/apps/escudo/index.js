@@ -5,6 +5,7 @@
 import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { escapeHTML } from '../../core/utils.js';
+import { renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const SAMPLE_SCAM =
@@ -71,6 +72,9 @@ export function mountEscudoApp(container, ctx) {
       <!-- Resultado Semáforo Clínico -->
       <div id="esc-result-box" class="hidden screen-enter"></div>
 
+      <!-- Upsell Escudo Ilimitado / Anuncio +2 -->
+      <div id="esc-monetize-row"></div>
+
       <!-- Historial reciente -->
       <div id="esc-history-card" class="hidden glass-card rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between">
@@ -89,6 +93,41 @@ export function mountEscudoApp(container, ctx) {
     q('#esc-quota-pill').textContent = p.isPro
       ? '∞ PRO'
       : `${p.escudoScansRemaining ?? 3} / ${p.escudoScansLimit ?? 3} hoy`;
+
+    const row = q('#esc-monetize-row');
+    if (row) {
+      if (p.isPro) {
+        row.innerHTML = '';
+      } else {
+        row.innerHTML = `
+          <div class="space-y-2">
+            <button id="esc-ad-plus2-btn" type="button"
+              class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-extrabold transition active:scale-95">
+              🎬 Sumar +2 análisis gratis hoy (anuncio 15s)
+            </button>
+            ${renderProBannerHtml({
+              headline: 'Escudo Chat Ilimitado · F3nix PRO',
+              perk: 'Protegé todos tus grupos familiares sin límites diarios ni anuncios.',
+            })}
+          </div>
+        `;
+        bindShopTriggers(row, ctx);
+        const adBtn = row.querySelector('#esc-ad-plus2-btn');
+        if (adBtn) {
+          adBtn.addEventListener('click', async () => {
+            soundEngine.play('click');
+            adBtn.disabled = true;
+            try {
+              await ctx.watchRewardedAd('escudo');
+              syncQuota();
+            } catch (err) {
+              adBtn.disabled = false;
+              ctx.showToast(err?.message || err?.description || 'Anuncio cancelado', '⚠️');
+            }
+          });
+        }
+      }
+    }
   }
 
   function renderResult(res) {

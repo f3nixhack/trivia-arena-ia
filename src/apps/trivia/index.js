@@ -5,6 +5,7 @@ import { soundEngine } from '../../audio.js';
 import { api } from '../../apiClient.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, getInitial, formatNum } from '../../core/utils.js';
+import { attachDoubleRewardButton } from '../../core/monetize.js';
 import {
   triggerHaptic,
   buildRoomShareUrl,
@@ -333,6 +334,10 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
         </div>
 
         <div class="space-y-2 pt-1">
+          <button id="tr-double-ad-btn" type="button"
+            class="hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500/20 to-amber-500/20 hover:brightness-110 border border-emerald-400/45 text-emerald-200 font-display font-extrabold text-xs transition active:scale-[0.98]">
+            🎬 Duplicar premio (+50 ⚡ extra)
+          </button>
           <button id="tr-share-btn" type="button" class="btn-hero w-full py-3.5 px-4 rounded-xl text-white font-display font-extrabold text-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
             🚀 Desafiar al grupo en Telegram
           </button>
@@ -1101,6 +1106,10 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
     q('#tr-stat-correct').textContent = `${s.correctCount}/${s.totalQuestions}`;
     q('#tr-stat-time').textContent = `${Number(s.avgTime || 0).toFixed(1)}s`;
     q('#tr-stat-streak').textContent = `🔥 ${s.maxStreak || 0}`;
+
+    attachDoubleRewardButton(q('#tr-double-ad-btn'), ctx, {
+      baseCoins: Math.max(30, s.coinsEarned || 40),
+    });
   }
 
   function buildShare() {

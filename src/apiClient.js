@@ -162,8 +162,8 @@ export const api = {
   },
 
   // Monetización (Adsgram + Telegram Stars)
-  claimAdReward(rewardType) {
-    return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType } });
+  claimAdReward(rewardType, extra = {}) {
+    return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType, ...extra } });
   },
   createStarsInvoice(productId) {
     return apiRequest('/api/stars/invoice', { method: 'POST', body: { productId } });

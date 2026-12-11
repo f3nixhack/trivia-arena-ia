@@ -139,7 +139,7 @@ function updateProfile(profile) {
   }
 }
 
-async function watchRewardedAdFlow(rewardType = null) {
+async function watchRewardedAdFlow(rewardType = null, extra = {}) {
   const adsgramBlockId = appState.config.adsgramBlockId || import.meta.env.VITE_ADSGRAM_BLOCK_ID;
 
   if (adsgramBlockId && window.Adsgram) {
@@ -151,7 +151,7 @@ async function watchRewardedAdFlow(rewardType = null) {
   }
 
   if (rewardType) {
-    const res = await api.claimAdReward(rewardType);
+    const res = await api.claimAdReward(rewardType, extra);
     updateProfile(res.profile);
     soundEngine.play('powerup');
     triggerHaptic('success');

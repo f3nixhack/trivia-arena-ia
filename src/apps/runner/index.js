@@ -6,6 +6,7 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
+import { attachDoubleRewardButton } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const SKIN_COLORS = {
@@ -177,6 +178,10 @@ export function mountRunnerApp(container, ctx) {
               🔄 Correr otra vez
             </button>
           </div>
+          <button id="rr-double-ad-btn" type="button"
+            class="hidden px-4 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[11px] font-extrabold active:scale-95 transition">
+            🎬 Duplicar premio (+30 ⚡)
+          </button>
           <button id="rr-share-btn" type="button" class="text-[11px] font-extrabold text-sky-300 hover:underline pt-0.5">
             📣 Retar al grupo a superar mi fantasma
           </button>
@@ -338,6 +343,9 @@ export function mountRunnerApp(container, ctx) {
         if (dist >= 100) launchConfetti({ particleCount: 40 });
       }
       q('#rr-over-reward').textContent = `+${res.coinsAward || 0} ⚡`;
+      attachDoubleRewardButton(q('#rr-double-ad-btn'), ctx, {
+        baseCoins: Math.max(25, res.coinsAward || 30),
+      });
       renderLeaderboard();
       renderSkins();
     } catch {

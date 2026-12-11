@@ -6,7 +6,7 @@
 
 const FREE_DAILY_CREATIONS = 3;
 const FREE_DAILY_ESCUDO_SCANS = 3;
-export const MAX_DAILY_ADS = 6;
+export const MAX_DAILY_ADS = 10;
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const LAB_IDEAS = [

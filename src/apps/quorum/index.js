@@ -5,6 +5,7 @@
 import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { escapeHTML, getInitial, formatNum } from '../../core/utils.js';
+import { renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const CATEGORIES = {
@@ -123,8 +124,19 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
               .join('')}
           </div>
         </div>
+
+        ${
+          !ctx.state.profile?.isPro
+            ? renderProBannerHtml({
+                headline: 'Organizador F3nix PRO + Coins',
+                perk: 'Apoyá el Hub sin anuncios y llevate 500 ⚡ + trivias y escudo ilimitados.',
+              })
+            : ''
+        }
       </div>
     `;
+
+    bindShopTriggers(container, ctx);
 
     container.querySelectorAll('.q-cat-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -390,8 +402,19 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
             <button id="q-back-home-btn" type="button" class="py-2.5 rounded-xl glass-subtle text-xs font-bold text-slate-200">← Mis listas</button>
           </div>
         </div>
+
+        ${
+          !ctx.state.profile?.isPro
+            ? renderProBannerHtml({
+                headline: 'Organizador F3nix PRO + Coins',
+                perk: 'Apoyá el Hub sin anuncios y llevate 500 ⚡ + trivias y escudo ilimitados.',
+              })
+            : ''
+        }
       </div>
     `;
+
+    bindShopTriggers(container, ctx);
 
     function buildFormattedList() {
       const shareUrl = buildAppShareUrl({

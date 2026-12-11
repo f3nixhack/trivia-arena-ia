@@ -6,6 +6,7 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML } from '../../core/utils.js';
+import { attachDoubleRewardButton } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const SCENE_ART = {
@@ -32,6 +33,7 @@ export function mountMandoApp(container, ctx) {
   let cardIdx = 0;
   let choices = [];
   let locked = false;
+  let usedRescue = false;
   let destroyed = false;
 
   container.innerHTML = `
@@ -100,6 +102,25 @@ export function mountMandoApp(container, ctx) {
             <span id="mn-btn-right-txt">Opción B</span> →
           </button>
         </div>
+
+        <!-- Overlay Rescate de Emergencia (Monetización Adsgram) -->
+        <div id="mn-rescue-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="sheet-enter w-full max-w-sm glass-comic rounded-3xl p-5 text-center space-y-3 border-2 border-amber-400/60">
+            <span class="text-3xl">🚨</span>
+            <h3 class="font-display text-lg font-black text-white">¡Crisis Crítica! Un indicador llegó a 0</h3>
+            <p class="text-xs text-slate-300 leading-snug">
+              Activá el <strong>Rescate de Emergencia</strong> mirando un anuncio corto para restaurar tus barras críticas a 35 y terminar el mandato.
+            </p>
+            <button id="mn-rescue-accept" type="button"
+              class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-display font-black text-sm active:scale-95 transition">
+              🎬 Activar Rescate (15s)
+            </button>
+            <button id="mn-rescue-skip" type="button"
+              class="w-full py-2.5 rounded-xl glass-subtle text-xs font-bold text-slate-300">
+              Aceptar caída y ver mi portada
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- Pantalla Final: Portada de Diario Personalizada -->
@@ -139,6 +160,10 @@ export function mountMandoApp(container, ctx) {
         </div>
 
         <div class="space-y-2">
+          <button id="mn-double-ad-btn" type="button"
+            class="hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500/20 to-amber-500/20 hover:brightness-110 border border-emerald-400/45 text-emerald-200 font-display font-extrabold text-xs transition active:scale-[0.98]">
+            🎬 Duplicar premio (+65 ⚡ extra)
+          </button>
           <button id="mn-share-btn" type="button"
             class="btn-hero w-full py-3.5 px-4 rounded-xl text-white font-display font-extrabold text-sm transition active:scale-[0.98]">
             📰 Mandar mi portada al grupo
@@ -183,8 +208,10 @@ export function mountMandoApp(container, ctx) {
     cardIdx = 0;
     choices = [];
     locked = false;
+    usedRescue = false;
     q('#mn-loading').classList.add('hidden');
     q('#mn-results').classList.add('hidden');
+    q('#mn-rescue-overlay').classList.add('hidden');
     q('#mn-game').classList.remove('hidden');
     q('#mn-flash-bar').classList.add('hidden');
     q('#mn-theme-title').textContent = edition.themeTitle;
@@ -238,7 +265,9 @@ export function mountMandoApp(container, ctx) {
 
     setTimeout(() => {
       if (destroyed) return;
-      if (crashed || cardIdx + 1 >= edition.cards.length) {
+      if (crashed && !usedRescue && cardIdx + 1 < edition.cards.length) {
+        q('#mn-rescue-overlay').classList.remove('hidden');
+      } else if (crashed || cardIdx + 1 >= edition.cards.length) {
         finishRun();
       } else {
         loadCard(cardIdx + 1);
@@ -302,6 +331,10 @@ export function mountMandoApp(container, ctx) {
         `;
       })
       .join('');
+
+    attachDoubleRewardButton(q('#mn-double-ad-btn'), ctx, {
+      baseCoins: Math.max(35, res.coinsAward || 55),
+    });
 
     q('#mn-share-btn').onclick = async () => {
       soundEngine.play('click');
@@ -373,6 +406,28 @@ export function mountMandoApp(container, ctx) {
 
   q('#mn-btn-left').addEventListener('click', () => makeChoice('left'));
   q('#mn-btn-right').addEventListener('click', () => makeChoice('right'));
+  q('#mn-rescue-accept').addEventListener('click', async () => {
+    soundEngine.play('click');
+    const btn = q('#mn-rescue-accept');
+    btn.disabled = true;
+    try {
+      await ctx.watchRewardedAd('revive');
+      usedRescue = true;
+      stats.econ = Math.max(35, stats.econ);
+      stats.mood = Math.max(35, stats.mood);
+      stats.tech = Math.max(35, stats.tech);
+      stats.pop = Math.max(35, stats.pop);
+      q('#mn-rescue-overlay').classList.add('hidden');
+      loadCard(cardIdx + 1);
+    } catch (err) {
+      btn.disabled = false;
+      ctx.showToast(err?.message || err?.description || 'Anuncio cancelado', '⚠️');
+    }
+  });
+  q('#mn-rescue-skip').addEventListener('click', () => {
+    q('#mn-rescue-overlay').classList.add('hidden');
+    finishRun();
+  });
   q('#mn-replay-btn').addEventListener('click', () => {
     soundEngine.play('click');
     startRun();

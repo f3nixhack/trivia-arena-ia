@@ -22,22 +22,28 @@ import {
 } from './store.js';
 
 export const STARS_CATALOG = {
-  powerup_pack: {
-    id: 'powerup_pack',
-    title: 'Pack Energía F3nix',
-    description: '5× 50/50 + 5× +5s + 3× x2 en Trivia + 250 F3nix Coins ⚡ para todo el Hub.',
-    stars: 35,
-  },
   streak_save: {
     id: 'streak_save',
     title: 'Escudo de Racha + Escaneos',
     description: '+2 Trivias IA hoy, +5 análisis en Escudo Chat y +100 F3nix Coins ⚡.',
     stars: 15,
   },
+  powerup_pack: {
+    id: 'powerup_pack',
+    title: 'Pack Energía F3nix',
+    description: '5× 50/50 + 5× +5s + 3× x2 en Trivia + 250 F3nix Coins ⚡ para todo el Hub.',
+    stars: 35,
+  },
+  vip_coins_pack: {
+    id: 'vip_coins_pack',
+    title: 'Cofre VIP · 1.000 F3nix Coins',
+    description: 'Desbloqueá todas las skins neón de Roof Runner y extras en todo el Hub.',
+    stars: 50,
+  },
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA y Escudo Chat ilimitados, cero anuncios, todas las skins en Runner y badge dorado.',
+    description: 'Trivias IA y Escudo Chat ilimitados, cero anuncios, todas las skins y badge dorado en las 6 apps.',
     stars: 120,
   },
 };
@@ -197,6 +203,11 @@ async function applyProductToUser(store, user, productId) {
       powerup_5050: (user.powerup_5050 || 0) + 1,
       powerup_time: (user.powerup_time || 0) + 1,
       coins: (user.coins ?? 50) + 100,
+    });
+  }
+  if (productId === 'vip_coins_pack') {
+    return store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + 1000,
     });
   }
   if (productId === 'arena_pro_30d') {
@@ -1455,6 +1466,14 @@ async function routeApiRequest(request, env = {}) {
     } else if (rewardType === 'coins') {
       patch.coins = (user.coins ?? 50) + 75;
       message = '+75 F3nix Coins ⚡ acreditados';
+    } else if (rewardType === 'double_reward') {
+      const extra = Math.max(25, Math.min(120, Math.round(Number(body.amount || 50))));
+      patch.coins = (user.coins ?? 50) + extra;
+      patch.xp = (user.xp || 0) + 25;
+      message = `¡Recompensa duplicada! +${extra} F3nix Coins ⚡ extra`;
+    } else if (rewardType === 'revive') {
+      patch.xp = (user.xp || 0) + 15;
+      message = '¡Rescate activado! Seguí jugando';
     }
 
     const updated = await store.updateUser(user.telegram_id, patch);

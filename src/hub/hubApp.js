@@ -7,6 +7,7 @@ import { api } from '../apiClient.js';
 import { soundEngine } from '../audio.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, openExternalTelegramLink, copyToClipboard } from '../telegram.js';
 import { launchConfetti } from '../confetti.js';
+import { renderProBannerHtml, bindShopTriggers } from '../core/monetize.js';
 
 export function mountHubApp(container, ctx) {
   let activeTab = ctx.hubTab || 'explore';
@@ -86,6 +87,26 @@ export function mountHubApp(container, ctx) {
           </div>
         </div>
 
+        <!-- Cofre de Recompensa + Upsell PRO (Monetización Hub) -->
+        ${
+          !p.isPro
+            ? `
+          <div class="grid grid-cols-2 gap-2">
+            <button id="hub-ad-chest-btn" type="button"
+              class="p-3 rounded-2xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-400/35 text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-emerald-200 flex items-center gap-1">🎁 Cofre +75 ⚡</p>
+              <p class="text-[10px] text-slate-300/80 mt-0.5">Mirá 1 anuncio corto</p>
+            </button>
+            <button type="button" data-open-f3nix-shop
+              class="p-3 rounded-2xl bg-amber-500/12 hover:bg-amber-500/20 border border-amber-400/35 text-left transition active:scale-95">
+              <p class="text-xs font-extrabold text-amber-200 flex items-center gap-1">⭐ F3nix PRO</p>
+              <p class="text-[10px] text-slate-300/80 mt-0.5">Todo ilimitado · 120 ⭐</p>
+            </button>
+          </div>
+        `
+            : ''
+        }
+
         <!-- Filtros rápidos en grilla limpia (sin scroll) -->
         <div class="grid grid-cols-4 gap-1.5">
           ${[
@@ -152,6 +173,23 @@ export function mountHubApp(container, ctx) {
         ctx.openApp(el.dataset.launch);
       });
     });
+
+    bindShopTriggers(container, ctx);
+
+    const chestBtn = container.querySelector('#hub-ad-chest-btn');
+    if (chestBtn) {
+      chestBtn.addEventListener('click', async () => {
+        soundEngine.play('click');
+        chestBtn.disabled = true;
+        try {
+          await ctx.watchRewardedAd('coins');
+          renderExplore();
+        } catch (err) {
+          chestBtn.disabled = false;
+          ctx.showToast(err?.message || err?.description || 'Anuncio cancelado', '⚠️');
+        }
+      });
+    }
 
     container.querySelectorAll('.hub-filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -233,6 +271,15 @@ export function mountHubApp(container, ctx) {
           </button>
         </div>
 
+        ${
+          !p.isPro
+            ? renderProBannerHtml({
+                headline: 'Pasate a F3nix PRO (120 ⭐/mes)',
+                perk: 'Trivias IA y Escudo ilimitados, cero anuncios, +500 Coins y todas las skins.',
+              })
+            : ''
+        }
+
         <!-- Ranking Global de la Comunidad -->
         <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -270,6 +317,8 @@ export function mountHubApp(container, ctx) {
         </div>
       </div>
     `;
+
+    bindShopTriggers(container, ctx);
 
     const nameInput = container.querySelector('#hub-name-input');
     const avatarEl = container.querySelector('#hub-profile-avatar');

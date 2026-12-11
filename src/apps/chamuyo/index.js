@@ -6,6 +6,7 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
+import { attachDoubleRewardButton } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const CARD_DURATION = 10.0;
@@ -151,6 +152,10 @@ export function mountChamuyoApp(container, ctx) {
         </div>
 
         <div class="space-y-2">
+          <button id="ch-double-ad-btn" type="button"
+            class="hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500/20 to-amber-500/20 hover:brightness-110 border border-emerald-400/45 text-emerald-200 font-display font-extrabold text-xs transition active:scale-[0.98]">
+            🎬 Duplicar premio (+50 ⚡ extra)
+          </button>
           <button id="ch-share-btn" type="button"
             class="btn-hero w-full py-3.5 px-4 rounded-xl text-white font-display font-extrabold text-sm transition active:scale-[0.98]">
             🗞️ Desafiar al grupo en Telegram
@@ -349,6 +354,10 @@ export function mountChamuyoApp(container, ctx) {
         `;
       })
       .join('');
+
+    attachDoubleRewardButton(q('#ch-double-ad-btn'), ctx, {
+      baseCoins: Math.max(35, coinsAward || 50),
+    });
 
     q('#ch-share-btn').onclick = async () => {
       soundEngine.play('click');
