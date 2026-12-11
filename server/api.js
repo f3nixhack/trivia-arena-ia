@@ -258,14 +258,20 @@ export async function handleApiRequest(request, env = {}) {
     if (update.message?.text && update.message.text.startsWith('/start')) {
       const botUser = env.TELEGRAM_BOT_USERNAME || '';
       const shortName = env.TELEGRAM_APP_SHORT_NAME || 'jugar';
-      const miniAppUrl = botUser ? `https://t.me/${botUser}/${shortName}` : '';
+      const isPrivate = update.message.chat?.type === 'private';
+      const launchButton = isPrivate
+        ? { text: '🚀 Abrir Trivia Arena IA', web_app: { url: url.origin } }
+        : botUser
+          ? { text: '🚀 Abrir Trivia Arena IA', url: `https://t.me/${botUser}/${shortName}` }
+          : null;
+
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: update.message.chat.id,
         text: '⚡ ¡Bienvenido a *Trivia Arena IA*!\n\nElegí cualquier tema, jugá 10 preguntas con IA y desafiá a tu grupo en el ranking real.',
         parse_mode: 'Markdown',
-        reply_markup: miniAppUrl
+        reply_markup: launchButton
           ? {
-              inline_keyboard: [[{ text: '🚀 Abrir Trivia Arena IA', url: miniAppUrl }]],
+              inline_keyboard: [[launchButton]],
             }
           : undefined,
       });
