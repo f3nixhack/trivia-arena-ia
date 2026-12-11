@@ -121,6 +121,13 @@ const DIRS = {
 };
 const DIR_LIST = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
 
+function oppositeDir(d) {
+  if (d === DIRS.left) return DIRS.right;
+  if (d === DIRS.right) return DIRS.left;
+  if (d === DIRS.up) return DIRS.down;
+  return DIRS.up;
+}
+
 function hashDay(dayKey, len) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < dayKey.length; i += 1) {
@@ -151,6 +158,8 @@ export function mountMazeApp(container, ctx) {
   let wakaToggle = 0;
   let frightTimer = 0;
   let ghostCombo = 0;
+  let waveClock = 0;
+  let isScatterWave = false;
   let usedRevive = false;
   let bonusFruit = null; // { x, y, timer, points }
   let floatTexts = [];
@@ -201,13 +210,67 @@ export function mountMazeApp(container, ctx) {
     runner.nextDir = DIRS.left;
     runner.dashTimer = 0;
     runner.invuln = 1.2;
+    waveClock = 0;
+    isScatterWave = false;
     dashTrail = [];
 
     ghosts = [
-      { id: 'blinky', name: 'Perseguidor', color: '#EF4444', x: 9, y: 7, dir: DIRS.left, homeDelay: 0, inHouse: false, eaten: false },
-      { id: 'pinky', name: 'Emboscador', color: '#F472B6', x: 9, y: 9, dir: DIRS.up, homeDelay: 2.2, inHouse: true, eaten: false },
-      { id: 'inky', name: 'Flanqueador', color: '#22D3EE', x: 8, y: 9, dir: DIRS.up, homeDelay: 4.8, inHouse: true, eaten: false },
-      { id: 'clyde', name: 'Impredecible', color: '#FB923C', x: 10, y: 9, dir: DIRS.up, homeDelay: 7.4, inHouse: true, eaten: false },
+      {
+        id: 'blinky',
+        name: 'Perseguidor',
+        color: '#EF4444',
+        x: 9,
+        y: 7,
+        dir: DIRS.left,
+        homeDelay: 0,
+        inHouse: false,
+        enteringHouse: false,
+        eaten: false,
+        scatterX: COLS - 2,
+        scatterY: 1,
+      },
+      {
+        id: 'pinky',
+        name: 'Emboscador',
+        color: '#F472B6',
+        x: 9,
+        y: 9,
+        dir: DIRS.up,
+        homeDelay: 1.5,
+        inHouse: true,
+        enteringHouse: false,
+        eaten: false,
+        scatterX: 1,
+        scatterY: 1,
+      },
+      {
+        id: 'inky',
+        name: 'Flanqueador',
+        color: '#22D3EE',
+        x: 8,
+        y: 9,
+        dir: DIRS.up,
+        homeDelay: 3.5,
+        inHouse: true,
+        enteringHouse: false,
+        eaten: false,
+        scatterX: COLS - 2,
+        scatterY: ROWS - 2,
+      },
+      {
+        id: 'clyde',
+        name: 'Impredecible',
+        color: '#FB923C',
+        x: 10,
+        y: 9,
+        dir: DIRS.up,
+        homeDelay: 5.5,
+        inHouse: true,
+        enteringHouse: false,
+        eaten: false,
+        scatterX: 1,
+        scatterY: ROWS - 2,
+      },
     ];
   }
 
@@ -317,7 +380,7 @@ export function mountMazeApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Fénix Solar PRO · Sin anuncios',
-              perk: 'Todas las skins neón desbloqueadas y cero anuncios en las 12 apps.',
+              perk: 'Todas las skins neón desbloqueadas y cero anuncios en las 13 apps.',
             })
           : ''
       }
@@ -457,58 +520,88 @@ export function mountMazeApp(container, ctx) {
     }
   }
 
-  function chooseGhostDirection(g) {
+  function chooseGhostDirection(g, allowReverse = false) {
     const cx = Math.round(g.x);
     const cy = Math.round(g.y);
     const revX = -g.dir.x;
     const revY = -g.dir.y;
 
     const candidates = DIR_LIST.filter((d) => {
-      if (d.x === revX && d.y === revY) return false;
-      return !isWall(cx + d.x, cy + d.y, g.inHouse || g.eaten);
+      if (!allowReverse && d.x === revX && d.y === revY) return false;
+      return !isWall(cx + d.x, cy + d.y, false);
     });
     if (!candidates.length) {
       // Sin salida: permitir reversa
-      const fallback = DIR_LIST.find((d) => !isWall(cx + d.x, cy + d.y, g.inHouse || g.eaten));
+      const fallback = DIR_LIST.find((d) => !isWall(cx + d.x, cy + d.y, false));
       return fallback || g.dir;
     }
 
+    // Modo asustado: huir activamente del jugador (con ligera imprevisibilidad)
     if (frightTimer > 0 && !g.eaten) {
-      return candidates[Math.floor(Math.random() * candidates.length)];
+      let best = candidates[0];
+      let maxD = -Infinity;
+      for (const d of candidates) {
+        let nx = cx + d.x;
+        const ny = cy + d.y;
+        if (ny === 9 && (nx < 0 || nx >= COLS)) nx = (nx + COLS) % COLS;
+        const dist = Math.hypot(nx - runner.x, ny - runner.y) + Math.random() * 1.4;
+        if (dist > maxD) {
+          maxD = dist;
+          best = d;
+        }
+      }
+      return best;
     }
 
-    // Objetivo según personalidad clásica de cada fantasma
+    // Objetivo según personalidad clásica de cada fantasma (Chase vs Scatter)
     let tx = runner.x;
     let ty = runner.y;
     if (g.eaten) {
       tx = 9;
       ty = 7;
+    } else if (isScatterWave) {
+      tx = g.scatterX;
+      ty = g.scatterY;
     } else if (g.id === 'pinky') {
+      // Emboscador: apunta 4 casillas delante del corredor
       tx = runner.x + runner.dir.x * 4;
       ty = runner.y + runner.dir.y * 4;
     } else if (g.id === 'inky') {
+      // Flanqueador: vector combinado con Blinky para encerrar
       const blinky = ghosts[0] || g;
       const aheadX = runner.x + runner.dir.x * 2;
       const aheadY = runner.y + runner.dir.y * 2;
       tx = aheadX + (aheadX - blinky.x);
       ty = aheadY + (aheadY - blinky.y);
     } else if (g.id === 'clyde') {
+      // Impredecible: persigue de lejos, se desvía a su esquina si está muy cerca
       if (Math.hypot(g.x - runner.x, g.y - runner.y) < 5.5) {
-        tx = 1;
-        ty = ROWS - 2;
+        tx = g.scatterX;
+        ty = g.scatterY;
       }
     }
 
     let best = candidates[0];
     let bestD = Infinity;
     for (const d of candidates) {
-      const dist = Math.hypot(cx + d.x - tx, cy + d.y - ty);
+      let nx = cx + d.x;
+      const ny = cy + d.y;
+      if (ny === 9 && (nx < 0 || nx >= COLS)) nx = (nx + COLS) % COLS;
+      const dist = Math.hypot(nx - tx, ny - ty);
       if (dist < bestD) {
         bestD = dist;
         best = d;
       }
     }
     return best;
+  }
+
+  function reverseActiveGhosts() {
+    for (const g of ghosts) {
+      if (!g.inHouse && !g.enteringHouse && !g.eaten) {
+        g.dir = oppositeDir(g.dir);
+      }
+    }
   }
 
   function update(dt) {
@@ -596,6 +689,7 @@ export function mountMazeApp(container, ctx) {
       score += 50;
       frightTimer = Math.max(4.5, 7.8 - (level - 1) * 0.4);
       ghostCombo = 0;
+      reverseActiveGhosts();
       soundEngine.play('powerup');
       triggerHaptic('medium');
       addFloat(rc, rr - 0.5, '⚡ ¡SOBRECARGA!', '#38BDF8');
@@ -630,65 +724,137 @@ export function mountMazeApp(container, ctx) {
       return;
     }
 
-    // Actualizar 4 fantasmas con IA
-    const baseGhostSpd = 4.5 + Math.min(2.1, (level - 1) * 0.32);
-    for (const g of ghosts) {
-      if (g.homeDelay > 0) {
-        g.homeDelay -= dt;
-        continue;
+    // Ciclo clásico Chase / Scatter (arranca persiguiendo de inmediato!)
+    if (frightTimer <= 0) {
+      waveClock += dt;
+      const nextScatter =
+        (waveClock >= 16 && waveClock < 20) || (waveClock >= 40 && waveClock < 44);
+      if (nextScatter !== isScatterWave) {
+        isScatterWave = nextScatter;
+        reverseActiveGhosts();
       }
-      if (g.inHouse) {
-        // Salir hacia (9, 7)
-        const tx = 9;
-        const ty = 7;
-        const dx = tx - g.x;
-        const dy = ty - g.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 0.12) {
-          g.x = tx;
-          g.y = ty;
-          g.inHouse = false;
-          g.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
-        } else {
-          g.x += (dx / d) * 3.8 * dt;
-          g.y += (dy / d) * 3.8 * dt;
-        }
-        continue;
-      }
+    }
 
-      const gSpd = g.eaten ? 8.5 : frightTimer > 0 ? baseGhostSpd * 0.62 : baseGhostSpd;
-      const gStep = gSpd * dt;
-      const gx = Math.round(g.x);
-      const gy = Math.round(g.y);
-      const prevDist = Math.hypot(g.x - gx, g.y - gy);
+    // Actualizar 4 fantasmas con avance exacto celda-a-celda e IA clásica
+    const baseGhostSpd = 4.8 + Math.min(2.1, (level - 1) * 0.34);
+    for (let gi = 0; gi < ghosts.length; gi += 1) {
+      const g = ghosts[gi];
 
-      g.x += g.dir.x * gStep;
-      g.y += g.dir.y * gStep;
-
-      if (g.x < -0.5) g.x = COLS - 0.5;
-      if (g.x > COLS - 0.5) g.x = -0.5;
-
-      const newDist = Math.hypot(g.x - gx, g.y - gy);
-      if (prevDist <= 0.14 && newDist >= prevDist) {
-        g.x = gx;
-        g.y = gy;
-        if (g.eaten && gx === 9 && gy === 7) {
+      // Ojos entrando por la puerta rosa para regenerarse
+      if (g.enteringHouse) {
+        g.x = 9;
+        g.y += 5.4 * dt;
+        g.dir = DIRS.down;
+        if (g.y >= 9) {
+          g.y = 9;
+          g.enteringHouse = false;
           g.eaten = false;
           g.inHouse = true;
-          g.x = 9;
-          g.y = 9;
-          g.homeDelay = 1.6;
-          continue;
+          g.homeDelay = 0.8;
+          g.dir = DIRS.up;
         }
-        g.dir = chooseGhostDirection(g);
-      } else if (isWall(Math.round(g.x + g.dir.x * 0.45), Math.round(g.y + g.dir.y * 0.45), g.eaten)) {
-        g.x = gx;
-        g.y = gy;
-        g.dir = chooseGhostDirection(g);
+        continue;
+      }
+
+      if (g.homeDelay > 0) {
+        g.homeDelay -= dt;
+        // Rebote clásico dentro de la casita mientras esperan turno
+        g.y = 9 + Math.sin(waveClock * 7 + gi * 1.4) * 0.14;
+        continue;
+      }
+
+      if (g.inHouse) {
+        // Primero alinearse al centro (x = 9), luego subir limpio por la puerta G (9,8) hasta (9,7)
+        const exitSpd = 4.2 * dt;
+        if (Math.abs(9 - g.x) > 0.04) {
+          const stepX = Math.sign(9 - g.x) * Math.min(Math.abs(9 - g.x), exitSpd);
+          g.x += stepX;
+          g.y += (9 - g.y) * Math.min(1, dt * 14);
+          g.dir = stepX >= 0 ? DIRS.right : DIRS.left;
+        } else {
+          g.x = 9;
+          g.dir = DIRS.up;
+          g.y -= exitSpd;
+          if (g.y <= 7) {
+            g.y = 7;
+            g.inHouse = false;
+            g.dir = chooseGhostDirection(g, true);
+          }
+        }
+        continue;
+      }
+
+      const gSpd = g.eaten
+        ? 9.2
+        : frightTimer > 0
+          ? baseGhostSpd * 0.62
+          : g.id === 'blinky' && pelletsLeft <= 35
+            ? baseGhostSpd * 1.08
+            : baseGhostSpd;
+      let rem = gSpd * dt;
+      let guard = 0;
+
+      while (rem > 1e-6 && guard < 4) {
+        guard += 1;
+        const atTileX = Math.abs(g.x - Math.round(g.x)) < 1e-4;
+        const atTileY = Math.abs(g.y - Math.round(g.y)) < 1e-4;
+        if (atTileX && atTileY) {
+          const cx = Math.round(g.x);
+          const cy = Math.round(g.y);
+          g.x = cx;
+          g.y = cy;
+          if (isWall(cx + g.dir.x, cy + g.dir.y, false)) {
+            g.dir = chooseGhostDirection(g, true);
+            if (isWall(cx + g.dir.x, cy + g.dir.y, false)) break;
+          }
+        }
+
+        let nextX = g.x;
+        let nextY = g.y;
+        let distToNext = 0;
+        if (g.dir.x > 0) {
+          nextX = Math.floor(g.x + 1e-5) + 1;
+          distToNext = nextX - g.x;
+        } else if (g.dir.x < 0) {
+          nextX = Math.ceil(g.x - 1e-5) - 1;
+          distToNext = g.x - nextX;
+        } else if (g.dir.y > 0) {
+          nextY = Math.floor(g.y + 1e-5) + 1;
+          distToNext = nextY - g.y;
+        } else {
+          nextY = Math.ceil(g.y - 1e-5) - 1;
+          distToNext = g.y - nextY;
+        }
+
+        if (rem < distToNext) {
+          g.x += g.dir.x * rem;
+          g.y += g.dir.y * rem;
+          rem = 0;
+        } else {
+          g.x = nextX;
+          g.y = nextY;
+          rem -= distToNext;
+
+          // Túnel Warp lateral en fila 9
+          if (Math.round(g.y) === 9) {
+            if (g.x < 0) g.x = COLS - 1;
+            else if (g.x >= COLS) g.x = 0;
+          }
+
+          // Ojos llegan a la puerta de su casita para regenerarse
+          if (g.eaten && Math.round(g.x) === 9 && Math.round(g.y) === 7) {
+            g.enteringHouse = true;
+            g.dir = DIRS.down;
+            rem = 0;
+            break;
+          }
+
+          g.dir = chooseGhostDirection(g, false);
+        }
       }
 
       // Colisión fantasma vs corredor
-      if (!g.eaten && Math.hypot(g.x - runner.x, g.y - runner.y) < 0.62) {
+      if (!g.eaten && !g.enteringHouse && Math.hypot(g.x - runner.x, g.y - runner.y) < 0.62) {
         if (frightTimer > 0) {
           g.eaten = true;
           ghostCombo = Math.min(4, ghostCombo + 1);
