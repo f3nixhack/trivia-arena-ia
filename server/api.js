@@ -46,6 +46,15 @@ const DAILY_THEMES = [
   'Deportes Mundiales y Récords Olímpicos',
 ];
 
+function safeSlice(str, maxChars) {
+  return Array.from(String(str ?? '').trim()).slice(0, maxChars).join('');
+}
+
+function safeInitial(str, fallback = 'J') {
+  const first = Array.from(String(str ?? '').trim())[0];
+  return first ? first.toUpperCase() : fallback;
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -307,7 +316,7 @@ async function routeApiRequest(request, env = {}) {
   if (method === 'POST' && path === '/api/profile/bootstrap') {
     const body = await readJsonBody(request);
     if (body.customName && typeof body.customName === 'string') {
-      const cleanName = body.customName.trim().slice(0, 24);
+      const cleanName = safeSlice(body.customName, 24);
       if (cleanName && cleanName !== user.first_name) {
         await store.updateUser(user.telegram_id, { first_name: cleanName });
         user.first_name = cleanName;
@@ -353,7 +362,7 @@ async function routeApiRequest(request, env = {}) {
     const mode = body.mode === 'practice' ? 'practice' : 'group';
     const chatInstance = body.chatInstance || auth.chatInstance || null;
     const customName = typeof body.playerName === 'string' && body.playerName.trim()
-      ? body.playerName.trim().slice(0, 24)
+      ? safeSlice(body.playerName, 24)
       : user.first_name;
 
     if (customName !== user.first_name) {
@@ -539,10 +548,12 @@ async function routeApiRequest(request, env = {}) {
     }
 
     const body = await readJsonBody(request);
-    const playerName = (typeof body.playerName === 'string' && body.playerName.trim()
-      ? body.playerName.trim()
-      : user.first_name
-    ).slice(0, 24);
+    const playerName = safeSlice(
+      typeof body.playerName === 'string' && body.playerName.trim()
+        ? body.playerName
+        : user.first_name,
+      24
+    ) || 'Jugador';
     const chatInstance = body.chatInstance || room.chat_instance || auth.chatInstance || null;
 
     const verified = verifyAndComputeScore(room.questions, body.answers, 15);
@@ -560,7 +571,7 @@ async function routeApiRequest(request, env = {}) {
         room_code: room.code,
         user_id: user.telegram_id,
         player_name: playerName,
-        avatar_initial: playerName.charAt(0).toUpperCase() || 'J',
+        avatar_initial: safeInitial(playerName, 'J'),
         score: verified.score,
         correct_count: verified.correctCount,
         total_questions: verified.totalQuestions,

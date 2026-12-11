@@ -91,7 +91,7 @@ export async function authenticateRequest(request, env) {
         isMock: false,
         user: {
           id: String(parsedUser.id),
-          firstName: String(parsedUser.first_name || 'Jugador').slice(0, 32),
+          firstName: Array.from(String(parsedUser.first_name || 'Jugador')).slice(0, 32).join(''),
           username: parsedUser.username ? String(parsedUser.username).slice(0, 32) : null,
           photoUrl: parsedUser.photo_url ? String(parsedUser.photo_url) : null,
         },

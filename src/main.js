@@ -93,6 +93,11 @@ function $(id) {
   return document.getElementById(id);
 }
 
+function getInitial(name, fallback = 'J') {
+  const first = Array.from(String(name ?? '').trim())[0];
+  return first ? first.toUpperCase() : fallback;
+}
+
 function escapeHTML(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -221,7 +226,7 @@ function renderProfileUI() {
   }
   const avatarEl = $('profile-avatar-circle');
   if (avatarEl) {
-    avatarEl.textContent = displayName.charAt(0).toUpperCase() || 'J';
+    avatarEl.textContent = getInitial(displayName, 'J');
   }
   const level = 1 + Math.floor((p.xp || 0) / 500);
   const lvlEl = $('profile-level-text');
@@ -347,7 +352,7 @@ function bindEventListeners() {
     const val = $('player-name').value.trim();
     const avatarEl = $('profile-avatar-circle');
     if (avatarEl) {
-      avatarEl.textContent = (val || state.profile?.firstName || 'J').charAt(0).toUpperCase();
+      avatarEl.textContent = getInitial(val || state.profile?.firstName, 'J');
     }
   });
 
@@ -636,7 +641,7 @@ function renderLiveLeaderboard() {
   const myEntry = {
     id: myId,
     name: state.playerName,
-    initial: state.playerName.charAt(0).toUpperCase() || 'T',
+    initial: getInitial(state.playerName, 'T'),
     bg: AVATAR_GRADIENTS[0],
     score: state.liveScore,
     isUser: true,
@@ -658,7 +663,7 @@ function renderLiveLeaderboard() {
       .map((r, i) => ({
         id: r.user_id,
         name: r.player_name,
-        initial: r.avatar_initial || r.player_name?.charAt(0)?.toUpperCase() || 'J',
+        initial: r.avatar_initial || getInitial(r.player_name, 'J'),
         bg: AVATAR_GRADIENTS[(i + 1) % AVATAR_GRADIENTS.length],
         score: Number(r.score || 0),
         isUser: false,
@@ -1095,7 +1100,7 @@ async function finishMatch() {
       {
         user_id: myId,
         player_name: state.playerName,
-        avatar_initial: state.playerName.charAt(0).toUpperCase(),
+        avatar_initial: getInitial(state.playerName, 'J'),
         score: state.liveScore,
         correct_count: state.correctCount,
         is_pro: Boolean(state.profile?.isPro),
@@ -1139,7 +1144,7 @@ async function finishMatch() {
         {
           user_id: state.profile?.id || 'me',
           player_name: state.playerName,
-          avatar_initial: state.playerName.charAt(0).toUpperCase(),
+          avatar_initial: getInitial(state.playerName, 'J'),
           score: state.liveScore,
           correct_count: state.correctCount,
         },
@@ -1257,7 +1262,7 @@ function renderResultsScreen(room, leaderboard, stats) {
         <div class="flex flex-col items-center">
           <span class="text-lg mb-1">${slot.medal}</span>
           <div class="w-10 h-10 rounded-full bg-gradient-to-tr ${grad} text-sm font-black text-white flex items-center justify-center shadow-lg border-2 ${slot.border} mb-1.5">
-            ${escapeHTML(slot.player.avatar_initial || slot.player.player_name?.charAt(0)?.toUpperCase() || 'J')}
+            ${escapeHTML(slot.player.avatar_initial || getInitial(slot.player.player_name, 'J'))}
           </div>
           <p class="text-xs font-extrabold truncate max-w-[92px] ${isMe ? 'text-tg-primary' : 'text-white'}">
             ${escapeHTML(slot.player.player_name)}${slot.player.is_pro ? ' ⭐' : ''}
@@ -1282,7 +1287,7 @@ function renderResultsScreen(room, leaderboard, stats) {
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="text-xs font-black text-slate-400 w-5">#${idx + 1}</span>
             <div class="w-6 h-6 rounded-full bg-gradient-to-tr ${grad} text-[11px] font-bold flex items-center justify-center shrink-0">
-              ${escapeHTML(p.avatar_initial || p.player_name?.charAt(0)?.toUpperCase() || 'J')}
+              ${escapeHTML(p.avatar_initial || getInitial(p.player_name, 'J'))}
             </div>
             <span class="text-xs font-bold truncate ${isMe ? 'text-tg-primary' : 'text-slate-200'}">
               ${escapeHTML(p.player_name)} ${isMe ? '(Tú)' : ''} ${p.is_pro ? '⭐' : ''}
