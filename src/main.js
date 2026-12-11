@@ -1458,7 +1458,8 @@ async function handleWatchRewardedAd(rewardType) {
     showToast(res.message || '¡Recompensa acreditada!', '🎁');
   } catch (err) {
     triggerHaptic('warning');
-    showToast(err.message || 'Anuncio cancelado o límite diario alcanzado', '⚠️');
+    const reason = err?.message || err?.description || 'Anuncio no disponible o cancelado';
+    showToast(reason, '⚠️');
   }
 }
 
