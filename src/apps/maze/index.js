@@ -1,0 +1,1003 @@
+/**
+ * Módulo #12 de F3nix Hub: 👻 CYBER MAZE 82 (Estilo Pac-Man Cyberpunk 60fps con Dash).
+ * - 3 Laberintos Diarios sincronizados con túneles warp laterales y pastillas de sobrecarga (200→400→800→1600!).
+ * - Swipes con turn buffering inteligente + cruceta táctil + teclado (nunca se traba en esquinas).
+ * - 4 Fantasmas con IA clásica distinta (Perseguidor, Emboscador, Flanqueador, Impredecible).
+ * - Botón ⚡ DASH de escape + Skins Neón + Revivir con Super-Pastilla activa + x2 Coins (Adsgram / PRO).
+ */
+import { api } from '../../apiClient.js';
+import { soundEngine } from '../../audio.js';
+import { launchConfetti } from '../../confetti.js';
+import { escapeHTML, formatNum } from '../../core/utils.js';
+import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
+
+const COLS = 19;
+const ROWS = 21;
+const TILE = 19;
+const W = COLS * TILE; // 361
+const H = ROWS * TILE; // 399
+
+const MAZES = [
+  {
+    name: '🌆 Sector Neón 82',
+    wallColor: '#38BDF8',
+    wallFill: '#0C1E38',
+    grid: [
+      '###################',
+      '#........#........#',
+      '#o##.###.#.###.##o#',
+      '#.................#',
+      '#.##.#.#####.#.##.#',
+      '#....#...#...#....#',
+      '####.### # ###.####',
+      '####.#       #.####',
+      '####.# ##G## #.####',
+      '    .  #   #  .    ',
+      '####.# ##### #.####',
+      '####.#       #.####',
+      '####.# ##### #.####',
+      '#........#........#',
+      '#.##.###.#.###.##.#',
+      '#o.#..... .....#.o#',
+      '##.#.#.#####.#.#.##',
+      '#....#...#...#....#',
+      '#.######.#.######.#',
+      '#.................#',
+      '###################',
+    ],
+  },
+  {
+    name: '⚡ Matriz Synthwave',
+    wallColor: '#E879F9',
+    wallFill: '#241038',
+    grid: [
+      '###################',
+      '#o.......#.......o#',
+      '#.##.###.#.###.##.#',
+      '#.................#',
+      '#.##.#.#####.#.##.#',
+      '#....#...#...#....#',
+      '####.### # ###.####',
+      '####.#       #.####',
+      '####.# ##G## #.####',
+      '    .  #   #  .    ',
+      '####.# ##### #.####',
+      '####.#       #.####',
+      '####.# ##### #.####',
+      '#....#...#...#....#',
+      '#.##.###.#.###.##.#',
+      '#........ ........#',
+      '#.##.#.#####.#.##.#',
+      '#o...#...#...#...o#',
+      '#.###.##.#.##.###.#',
+      '#.................#',
+      '###################',
+    ],
+  },
+  {
+    name: '🔋 Bóveda Esmeralda',
+    wallColor: '#34D399',
+    wallFill: '#0B2B26',
+    grid: [
+      '###################',
+      '#.................#',
+      '#o##.##.###.##.##o#',
+      '#....#.......#....#',
+      '#.##.#.#####.#.##.#',
+      '#....#...#...#....#',
+      '####.### # ###.####',
+      '####.#       #.####',
+      '####.# ##G## #.####',
+      '    .  #   #  .    ',
+      '####.# ##### #.####',
+      '####.#       #.####',
+      '####.# ##### #.####',
+      '#........#........#',
+      '#.##.##.###.##.##.#',
+      '#o.#..... .....#.o#',
+      '##.#.#.#####.#.#.##',
+      '#....#...#...#....#',
+      '#.##.###.#.###.##.#',
+      '#.................#',
+      '###################',
+    ],
+  },
+];
+
+const DEFAULT_SKINS = [
+  { id: 'cyber', name: 'Gold 82', tag: 'Clásico', priceCoins: 0, proFree: true, color: '#FACC15', glow: '#FDE047' },
+  { id: 'tron', name: 'Cian Tron', tag: 'Neón', priceCoins: 150, proFree: true, color: '#22D3EE', glow: '#67E8F9' },
+  { id: 'plasma', name: 'Magenta', tag: 'Synth', priceCoins: 250, proFree: true, color: '#F472B6', glow: '#EC4899' },
+  { id: 'matrix', name: 'Matrix', tag: 'Hacker', priceCoins: 400, proFree: true, color: '#34D399', glow: '#10B981' },
+  { id: 'phoenix_pro', name: 'Fénix PRO', tag: 'PRO', priceCoins: 800, proFree: true, color: '#FB923C', glow: '#FDE047' },
+];
+
+const DIRS = {
+  left: { x: -1, y: 0, angle: Math.PI },
+  right: { x: 1, y: 0, angle: 0 },
+  up: { x: 0, y: -1, angle: -Math.PI / 2 },
+  down: { x: 0, y: 1, angle: Math.PI / 2 },
+};
+const DIR_LIST = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
+
+function hashDay(dayKey, len) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < dayKey.length; i += 1) {
+    h ^= dayKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h % len;
+}
+
+export function mountMazeApp(container, ctx) {
+  let dayKey = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  let mazeTemplate = MAZES[hashDay(dayKey, MAZES.length)];
+  let skins = DEFAULT_SKINS;
+  let leaderboard = [];
+  let myBestScore = 0;
+
+  let phase = 'ready'; // ready | playing | gameover
+  let rafId = null;
+  let lastTs = 0;
+  let unmounted = false;
+
+  // Estado de juego
+  let grid = [];
+  let pelletsLeft = 0;
+  let score = 0;
+  let level = 1;
+  let lives = 3;
+  let wakaToggle = 0;
+  let frightTimer = 0;
+  let ghostCombo = 0;
+  let usedRevive = false;
+  let bonusFruit = null; // { x, y, timer, points }
+  let floatTexts = [];
+  let dashTrail = [];
+
+  const runner = {
+    x: 9,
+    y: 15,
+    dir: DIRS.left,
+    nextDir: DIRS.left,
+    dashTimer: 0,
+    dashCd: 0,
+    invuln: 0,
+  };
+
+  let ghosts = [];
+
+  function activeSkin() {
+    const id = ctx.state.profile?.mazeSkin || 'cyber';
+    return skins.find((s) => s.id === id) || skins[0];
+  }
+
+  function isWall(cx, cy, allowGate = false) {
+    if (cy === 9 && (cx < 0 || cx >= COLS)) return false; // Túnel warp lateral
+    if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return true;
+    const ch = grid[cy][cx];
+    if (ch === '#') return true;
+    if (ch === 'G' && !allowGate) return true;
+    return false;
+  }
+
+  function loadLevelMap() {
+    grid = mazeTemplate.grid.map((row) => row.split(''));
+    pelletsLeft = 0;
+    for (let r = 0; r < ROWS; r += 1) {
+      for (let c = 0; c < COLS; c += 1) {
+        if (grid[r][c] === '.' || grid[r][c] === 'o') pelletsLeft += 1;
+      }
+    }
+    bonusFruit = null;
+    resetPositions();
+  }
+
+  function resetPositions() {
+    runner.x = 9;
+    runner.y = 15;
+    runner.dir = DIRS.left;
+    runner.nextDir = DIRS.left;
+    runner.dashTimer = 0;
+    runner.invuln = 1.2;
+    dashTrail = [];
+
+    ghosts = [
+      { id: 'blinky', name: 'Perseguidor', color: '#EF4444', x: 9, y: 7, dir: DIRS.left, homeDelay: 0, inHouse: false, eaten: false },
+      { id: 'pinky', name: 'Emboscador', color: '#F472B6', x: 9, y: 9, dir: DIRS.up, homeDelay: 2.2, inHouse: true, eaten: false },
+      { id: 'inky', name: 'Flanqueador', color: '#22D3EE', x: 8, y: 9, dir: DIRS.up, homeDelay: 4.8, inHouse: true, eaten: false },
+      { id: 'clyde', name: 'Impredecible', color: '#FB923C', x: 10, y: 9, dir: DIRS.up, homeDelay: 7.4, inHouse: true, eaten: false },
+    ];
+  }
+
+  container.innerHTML = `
+    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+      <!-- HUD Cyberpunk -->
+      <div class="glass-maze rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p id="mz-name-hud" class="text-[10px] font-black uppercase tracking-wider text-cyan-200 truncate">
+            ${escapeHTML(mazeTemplate.name)} · NV.1
+          </p>
+          <div class="flex items-center gap-2 mt-0.5 text-xs font-bold text-white">
+            <span id="mz-lives-hud">💛💛💛</span>
+            <span id="mz-power-hud" class="hidden text-[10px] px-1.5 py-0.2 rounded bg-sky-400 text-slate-950 font-black">⚡ SOBRECARGA</span>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <p id="mz-score-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">0</p>
+          <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="mz-best-hud">0</span></p>
+        </div>
+      </div>
+
+      <!-- Canvas Laberinto Neón -->
+      <div class="relative rounded-2xl overflow-hidden border border-cyan-400/40 shadow-2xl bg-[#03050C] select-none touch-none">
+        <canvas id="mz-canvas" class="w-full block aspect-[361/399]"></canvas>
+
+        <!-- Overlay Inicio -->
+        <div id="mz-overlay-ready" class="absolute inset-0 bg-black/68 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center space-y-3">
+          <span class="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-cyan-500/25 text-cyan-200 border border-cyan-400/45">
+            👻 CYBER ARCADE · LABERINTO DIARIO
+          </span>
+          <h2 class="font-display text-2xl font-black text-white leading-none">CYBER MAZE 82</h2>
+          <p class="text-xs text-slate-200 max-w-[260px] leading-snug">
+            Deslizá antes de cada esquina (giro automático inteligente). Comé orbes para devorar fantasmas (<strong>200→1600!</strong>) y usá <strong>⚡ DASH</strong> para escapar.
+          </p>
+          <button id="mz-start-btn" type="button"
+            class="btn-hero-maze px-7 py-3.5 rounded-2xl text-slate-950 font-display font-black text-sm shadow-xl active:scale-95 transition">
+            👾 ENTRAR AL LABERINTO
+          </button>
+        </div>
+
+        <!-- Overlay Game Over -->
+        <div id="mz-overlay-over" class="hidden absolute inset-0 bg-black/82 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center space-y-2.5">
+          <span class="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/45">
+            👻 ¡ATRAPADO!
+          </span>
+          <div>
+            <p id="mz-over-score" class="font-display text-3xl font-black text-white tabular-nums leading-none">0</p>
+            <p id="mz-over-meta" class="text-[11px] text-cyan-200 font-bold mt-1">Nivel 1 · guardando...</p>
+          </div>
+
+          <button id="mz-revive-btn" type="button"
+            class="w-full max-w-[270px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-400 to-yellow-300 text-slate-950 font-display font-black text-xs shadow-lg active:scale-95 transition">
+            🎬 Revivir con Super-Pastilla Activa (15s)
+          </button>
+
+          <button id="mz-double-btn" type="button"
+            class="hidden w-full max-w-[270px] py-2.5 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-display font-extrabold text-xs active:scale-95 transition">
+          </button>
+
+          <div class="grid grid-cols-2 gap-2 w-full max-w-[270px]">
+            <button id="mz-retry-btn" type="button"
+              class="btn-hero-maze py-2.5 px-3 rounded-xl text-slate-950 font-display font-black text-xs active:scale-95 transition">
+              🔄 Jugar otra vez
+            </button>
+            <button id="mz-share-btn" type="button"
+              class="py-2.5 px-3 rounded-xl glass-subtle hover:bg-tg-card-hover text-white font-bold text-xs active:scale-95 transition">
+              📣 Retar grupo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cruceta Compacta + Botón ⚡ DASH -->
+      <div class="grid grid-cols-4 gap-1.5 select-none touch-none">
+        <button type="button" data-mzd="left" class="py-3 rounded-xl glass-card active:bg-cyan-500/30 text-base font-black text-white">◀</button>
+        <div class="grid grid-rows-2 gap-1">
+          <button type="button" data-mzd="up" class="py-1 rounded-lg glass-card active:bg-cyan-500/30 text-xs font-black text-white">▲</button>
+          <button type="button" data-mzd="down" class="py-1 rounded-lg glass-card active:bg-cyan-500/30 text-xs font-black text-white">▼</button>
+        </div>
+        <button type="button" data-mzd="right" class="py-3 rounded-xl glass-card active:bg-cyan-500/30 text-base font-black text-white">▶</button>
+        <button id="mz-dash-btn" type="button"
+          class="py-3 rounded-xl bg-gradient-to-tr from-cyan-500/30 to-yellow-400/30 border border-cyan-400/50 active:scale-95 text-[11px] font-black text-yellow-200 transition">
+          ⚡ DASH
+        </button>
+      </div>
+
+      <!-- Skins Neón -->
+      <div class="glass-card rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display text-xs font-extrabold text-white">✨ Skins Neón Cyber Maze</h3>
+          <span class="text-[10px] text-amber-300 font-bold">Coins o F3nix PRO</span>
+        </div>
+        <div id="mz-skins-grid" class="grid grid-cols-5 gap-1"></div>
+      </div>
+
+      <!-- Ranking Diario -->
+      <div class="glass-card rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Laberinto Hoy</h3>
+          <span id="mz-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        </div>
+        <div id="mz-board-list" class="space-y-1"></div>
+      </div>
+
+      ${
+        !ctx.state.profile?.isPro
+          ? renderProBannerHtml({
+              headline: 'Fénix Solar PRO · Sin anuncios',
+              perk: 'Todas las skins neón desbloqueadas y cero anuncios en las 12 apps.',
+            })
+          : ''
+      }
+    </div>
+  `;
+
+  bindShopTriggers(container, ctx);
+
+  const q = (s) => container.querySelector(s);
+  const canvas = q('#mz-canvas');
+  const c2d = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  c2d.scale(dpr, dpr);
+
+  function addFloat(tileX, tileY, text, color = '#67E8F9') {
+    floatTexts.push({ x: (tileX + 0.5) * TILE, y: (tileY + 0.5) * TILE, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
+  function syncHud() {
+    q('#mz-name-hud').textContent = `${mazeTemplate.name} · NV.${level}`;
+    q('#mz-lives-hud').textContent = '💛'.repeat(Math.max(0, lives)) || '💀';
+    q('#mz-power-hud').classList.toggle('hidden', frightTimer <= 0);
+    q('#mz-score-hud').textContent = formatNum(score);
+    const dashBtn = q('#mz-dash-btn');
+    if (dashBtn) {
+      dashBtn.textContent = runner.dashCd > 0 ? `⏳ ${Math.ceil(runner.dashCd)}s` : '⚡ DASH';
+      dashBtn.classList.toggle('opacity-55', runner.dashCd > 0);
+    }
+  }
+
+  function queueDir(dirKey) {
+    const d = DIRS[dirKey];
+    if (!d) return;
+    runner.nextDir = d;
+    // Reversa 180° instantánea
+    if (d.x === -runner.dir.x && d.y === -runner.dir.y) {
+      runner.dir = d;
+    }
+  }
+
+  function triggerDash() {
+    if (phase !== 'playing' || runner.dashCd > 0) return;
+    runner.dashTimer = 0.65;
+    runner.dashCd = 7.5;
+    soundEngine.play('nitro');
+    triggerHaptic('medium');
+    addFloat(runner.x, runner.y - 0.6, '⚡ DASH!', '#22D3EE');
+    syncHud();
+  }
+
+  function startGame() {
+    soundEngine.unlock();
+    soundEngine.play('go');
+    triggerHaptic('medium');
+    score = 0;
+    level = 1;
+    lives = 3;
+    frightTimer = 0;
+    ghostCombo = 0;
+    usedRevive = false;
+    runner.dashCd = 0;
+    floatTexts = [];
+    loadLevelMap();
+    phase = 'playing';
+    q('#mz-overlay-ready').classList.add('hidden');
+    q('#mz-overlay-over').classList.add('hidden');
+    syncHud();
+    lastTs = performance.now();
+  }
+
+  function endGame() {
+    phase = 'gameover';
+    soundEngine.play('crash');
+    triggerHaptic('error');
+    q('#mz-over-score').textContent = formatNum(score);
+    q('#mz-over-meta').textContent = `Nivel ${level} · guardando...`;
+    q('#mz-revive-btn').classList.toggle('hidden', usedRevive);
+    q('#mz-double-btn').classList.add('hidden');
+    q('#mz-overlay-over').classList.remove('hidden');
+
+    api
+      .submitArcadeRun('maze', {
+        score,
+        waveOrLevel: level,
+        detail: `Nivel ${level} · ${mazeTemplate.name}`,
+        skinId: activeSkin().id,
+        playerName: ctx.getPlayerName(),
+        chatInstance: ctx.state.tgCtx?.chatInstance,
+      })
+      .then((res) => {
+        if (unmounted) return;
+        if (res.profile) ctx.updateProfile(res.profile);
+        if (res.leaderboard) leaderboard = res.leaderboard;
+        if (score > myBestScore) {
+          myBestScore = score;
+          q('#mz-best-hud').textContent = formatNum(myBestScore);
+          if (score >= 1500) launchConfetti({ particleCount: 45 });
+        }
+        q('#mz-over-meta').textContent = `Nivel ${level} · +${res.coinsAward || 0} ⚡ Coins`;
+        attachDoubleRewardButton(q('#mz-double-btn'), ctx, {
+          baseCoins: Math.max(30, res.coinsAward || 35),
+        });
+        renderLeaderboard();
+        renderSkins();
+      })
+      .catch(() => {});
+  }
+
+  async function handleRevive() {
+    if (usedRevive || phase !== 'gameover') return;
+    soundEngine.play('click');
+    const btn = q('#mz-revive-btn');
+    btn.disabled = true;
+    try {
+      await ctx.watchRewardedAd('revive');
+      usedRevive = true;
+      lives = 2;
+      frightTimer = 7.5;
+      ghostCombo = 0;
+      runner.invuln = 2.0;
+      runner.dashCd = 0;
+      ghosts.forEach((g) => {
+        if (!g.inHouse) g.eaten = false;
+      });
+      phase = 'playing';
+      q('#mz-overlay-over').classList.add('hidden');
+      soundEngine.play('powerup');
+      addFloat(runner.x, runner.y - 0.6, '⚡ SUPER-PASTILLA!', '#FACC15');
+      syncHud();
+      lastTs = performance.now();
+    } catch (err) {
+      ctx.showToast(err?.message || 'Anuncio cancelado', '⚠️');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function chooseGhostDirection(g) {
+    const cx = Math.round(g.x);
+    const cy = Math.round(g.y);
+    const revX = -g.dir.x;
+    const revY = -g.dir.y;
+
+    const candidates = DIR_LIST.filter((d) => {
+      if (d.x === revX && d.y === revY) return false;
+      return !isWall(cx + d.x, cy + d.y, g.inHouse || g.eaten);
+    });
+    if (!candidates.length) {
+      // Sin salida: permitir reversa
+      const fallback = DIR_LIST.find((d) => !isWall(cx + d.x, cy + d.y, g.inHouse || g.eaten));
+      return fallback || g.dir;
+    }
+
+    if (frightTimer > 0 && !g.eaten) {
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    // Objetivo según personalidad clásica de cada fantasma
+    let tx = runner.x;
+    let ty = runner.y;
+    if (g.eaten) {
+      tx = 9;
+      ty = 7;
+    } else if (g.id === 'pinky') {
+      tx = runner.x + runner.dir.x * 4;
+      ty = runner.y + runner.dir.y * 4;
+    } else if (g.id === 'inky') {
+      const blinky = ghosts[0] || g;
+      const aheadX = runner.x + runner.dir.x * 2;
+      const aheadY = runner.y + runner.dir.y * 2;
+      tx = aheadX + (aheadX - blinky.x);
+      ty = aheadY + (aheadY - blinky.y);
+    } else if (g.id === 'clyde') {
+      if (Math.hypot(g.x - runner.x, g.y - runner.y) < 5.5) {
+        tx = 1;
+        ty = ROWS - 2;
+      }
+    }
+
+    let best = candidates[0];
+    let bestD = Infinity;
+    for (const d of candidates) {
+      const dist = Math.hypot(cx + d.x - tx, cy + d.y - ty);
+      if (dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  function update(dt) {
+    if (phase !== 'playing') return;
+
+    if (runner.invuln > 0) runner.invuln -= dt;
+    if (runner.dashTimer > 0) runner.dashTimer -= dt;
+    if (runner.dashCd > 0) {
+      const prevSec = Math.ceil(runner.dashCd);
+      runner.dashCd = Math.max(0, runner.dashCd - dt);
+      if (Math.ceil(runner.dashCd) !== prevSec) syncHud();
+    }
+    if (frightTimer > 0) {
+      frightTimer = Math.max(0, frightTimer - dt);
+      if (frightTimer <= 0) {
+        ghostCombo = 0;
+        syncHud();
+      }
+    }
+
+    // Movimiento del corredor con Turn Buffering exacto
+    const rSpeed = runner.dashTimer > 0 ? 11.2 : 6.1 + Math.min(1.6, (level - 1) * 0.28);
+    const step = rSpeed * dt;
+
+    const nearCx = Math.round(runner.x);
+    const nearCy = Math.round(runner.y);
+    const distToCenter = Math.hypot(runner.x - nearCx, runner.y - nearCy);
+
+    if (distToCenter <= Math.max(0.16, step * 1.15)) {
+      // Probar giro en cola (nextDir)
+      if (!isWall(nearCx + runner.nextDir.x, nearCy + runner.nextDir.y)) {
+        if (runner.nextDir !== runner.dir) {
+          runner.x = nearCx;
+          runner.y = nearCy;
+          runner.dir = runner.nextDir;
+        }
+      }
+    }
+
+    const nextX = runner.x + runner.dir.x * step;
+    const nextY = runner.y + runner.dir.y * step;
+    const checkCol = Math.round(nextX + runner.dir.x * 0.42);
+    const checkRow = Math.round(nextY + runner.dir.y * 0.42);
+
+    if (!isWall(checkCol, checkRow)) {
+      runner.x = nextX;
+      runner.y = nextY;
+      // Mantener alineado en el eje perpendicular
+      if (runner.dir.x !== 0) runner.y += (nearCy - runner.y) * Math.min(1, dt * 16);
+      if (runner.dir.y !== 0) runner.x += (nearCx - runner.x) * Math.min(1, dt * 16);
+    } else {
+      runner.x = nearCx;
+      runner.y = nearCy;
+    }
+
+    // Túnel Warp lateral (fila 9)
+    if (runner.x < -0.5) runner.x = COLS - 0.5;
+    if (runner.x > COLS - 0.5) runner.x = -0.5;
+
+    if (runner.dashTimer > 0) {
+      dashTrail.push({ x: runner.x, y: runner.y, life: 0.25 });
+    }
+    for (let i = dashTrail.length - 1; i >= 0; i -= 1) {
+      dashTrail[i].life -= dt;
+      if (dashTrail[i].life <= 0) dashTrail.splice(i, 1);
+    }
+
+    // Comer pastillas y orbes de sobrecarga
+    const rc = Math.max(0, Math.min(COLS - 1, Math.round(runner.x)));
+    const rr = Math.max(0, Math.min(ROWS - 1, Math.round(runner.y)));
+    const tile = grid[rr][rc];
+    if (tile === '.') {
+      grid[rr][rc] = ' ';
+      pelletsLeft -= 1;
+      score += 10;
+      wakaToggle += 1;
+      soundEngine.play('waka', wakaToggle);
+      if (pelletsLeft === 85 && !bonusFruit) {
+        bonusFruit = { x: 9, y: 11, timer: 10, points: 300 + level * 100 };
+      }
+      syncHud();
+    } else if (tile === 'o') {
+      grid[rr][rc] = ' ';
+      pelletsLeft -= 1;
+      score += 50;
+      frightTimer = Math.max(4.5, 7.8 - (level - 1) * 0.4);
+      ghostCombo = 0;
+      soundEngine.play('powerup');
+      triggerHaptic('medium');
+      addFloat(rc, rr - 0.5, '⚡ ¡SOBRECARGA!', '#38BDF8');
+      syncHud();
+    }
+
+    // Fruta neón bonus
+    if (bonusFruit) {
+      bonusFruit.timer -= dt;
+      if (Math.hypot(runner.x - bonusFruit.x, runner.y - bonusFruit.y) < 0.75) {
+        score += bonusFruit.points;
+        soundEngine.play('coin');
+        triggerHaptic('success');
+        addFloat(bonusFruit.x, bonusFruit.y - 0.5, `🍒 +${bonusFruit.points}`, '#F472B6');
+        bonusFruit = null;
+        syncHud();
+      } else if (bonusFruit.timer <= 0) {
+        bonusFruit = null;
+      }
+    }
+
+    // Nivel completado!
+    if (pelletsLeft <= 0) {
+      level += 1;
+      score += 500;
+      frightTimer = 0;
+      soundEngine.play('finish');
+      triggerHaptic('success');
+      addFloat(9, 10, `🔥 ¡NIVEL ${level}! +500`, '#34D399');
+      loadLevelMap();
+      syncHud();
+      return;
+    }
+
+    // Actualizar 4 fantasmas con IA
+    const baseGhostSpd = 4.5 + Math.min(2.1, (level - 1) * 0.32);
+    for (const g of ghosts) {
+      if (g.homeDelay > 0) {
+        g.homeDelay -= dt;
+        continue;
+      }
+      if (g.inHouse) {
+        // Salir hacia (9, 7)
+        const tx = 9;
+        const ty = 7;
+        const dx = tx - g.x;
+        const dy = ty - g.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.12) {
+          g.x = tx;
+          g.y = ty;
+          g.inHouse = false;
+          g.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right;
+        } else {
+          g.x += (dx / d) * 3.8 * dt;
+          g.y += (dy / d) * 3.8 * dt;
+        }
+        continue;
+      }
+
+      const gSpd = g.eaten ? 8.5 : frightTimer > 0 ? baseGhostSpd * 0.62 : baseGhostSpd;
+      const gStep = gSpd * dt;
+      const gx = Math.round(g.x);
+      const gy = Math.round(g.y);
+      const prevDist = Math.hypot(g.x - gx, g.y - gy);
+
+      g.x += g.dir.x * gStep;
+      g.y += g.dir.y * gStep;
+
+      if (g.x < -0.5) g.x = COLS - 0.5;
+      if (g.x > COLS - 0.5) g.x = -0.5;
+
+      const newDist = Math.hypot(g.x - gx, g.y - gy);
+      if (prevDist <= 0.14 && newDist >= prevDist) {
+        g.x = gx;
+        g.y = gy;
+        if (g.eaten && gx === 9 && gy === 7) {
+          g.eaten = false;
+          g.inHouse = true;
+          g.x = 9;
+          g.y = 9;
+          g.homeDelay = 1.6;
+          continue;
+        }
+        g.dir = chooseGhostDirection(g);
+      } else if (isWall(Math.round(g.x + g.dir.x * 0.45), Math.round(g.y + g.dir.y * 0.45), g.eaten)) {
+        g.x = gx;
+        g.y = gy;
+        g.dir = chooseGhostDirection(g);
+      }
+
+      // Colisión fantasma vs corredor
+      if (!g.eaten && Math.hypot(g.x - runner.x, g.y - runner.y) < 0.62) {
+        if (frightTimer > 0) {
+          g.eaten = true;
+          ghostCombo = Math.min(4, ghostCombo + 1);
+          const pts = 200 * Math.pow(2, ghostCombo - 1);
+          score += pts;
+          soundEngine.play('ghost_eat');
+          triggerHaptic('success');
+          addFloat(g.x, g.y - 0.5, `+${pts}!`, '#FDE047');
+          syncHud();
+        } else if (runner.dashTimer <= 0 && runner.invuln <= 0) {
+          lives -= 1;
+          soundEngine.play('wrong');
+          triggerHaptic('error');
+          syncHud();
+          if (lives <= 0) {
+            endGame();
+            return;
+          }
+          resetPositions();
+          return;
+        }
+      }
+    }
+
+    for (let i = floatTexts.length - 1; i >= 0; i -= 1) {
+      floatTexts[i].y -= 28 * dt;
+      floatTexts[i].life -= dt;
+      if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
+    }
+  }
+
+  function render(nowMs) {
+    c2d.fillStyle = '#03050C';
+    c2d.fillRect(0, 0, W, H);
+
+    // Paredes neón + pastillas + orbes
+    const pulse = 0.72 + Math.sin(nowMs / 150) * 0.28;
+    for (let r = 0; r < ROWS; r += 1) {
+      for (let c = 0; c < COLS; c += 1) {
+        const ch = grid[r]?.[c];
+        const px = c * TILE;
+        const py = r * TILE;
+
+        if (ch === '#') {
+          c2d.fillStyle = mazeTemplate.wallFill;
+          c2d.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+          c2d.strokeStyle = mazeTemplate.wallColor;
+          c2d.lineWidth = 1.4;
+          c2d.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        } else if (ch === 'G') {
+          c2d.fillStyle = '#F472B6';
+          c2d.fillRect(px, py + TILE / 2 - 2, TILE, 4);
+        } else if (ch === '.') {
+          c2d.fillStyle = '#FDE68A';
+          c2d.beginPath();
+          c2d.arc(px + TILE / 2, py + TILE / 2, 2.2, 0, Math.PI * 2);
+          c2d.fill();
+        } else if (ch === 'o') {
+          c2d.fillStyle = '#38BDF8';
+          c2d.globalAlpha = pulse;
+          c2d.beginPath();
+          c2d.arc(px + TILE / 2, py + TILE / 2, 5.5, 0, Math.PI * 2);
+          c2d.fill();
+          c2d.globalAlpha = 1;
+        }
+      }
+    }
+
+    // Fruta neón bonus
+    if (bonusFruit) {
+      c2d.font = '14px sans-serif';
+      c2d.textAlign = 'center';
+      c2d.fillText('🍒', (bonusFruit.x + 0.5) * TILE, (bonusFruit.y + 0.78) * TILE);
+    }
+
+    // Estela Dash
+    const skin = activeSkin();
+    dashTrail.forEach((tr) => {
+      c2d.globalAlpha = Math.max(0, tr.life * 2);
+      c2d.fillStyle = '#22D3EE';
+      c2d.beginPath();
+      c2d.arc((tr.x + 0.5) * TILE, (tr.y + 0.5) * TILE, 7.5, 0, Math.PI * 2);
+      c2d.fill();
+    });
+    c2d.globalAlpha = 1;
+
+    // Corredor estilo Pac-Man Neón (boca animada!)
+    const invBlink = runner.invuln > 0 && Math.floor(nowMs / 90) % 2 === 0;
+    if (!invBlink) {
+      const rx = (runner.x + 0.5) * TILE;
+      const ry = (runner.y + 0.5) * TILE;
+      const mouth = 0.25 + Math.abs(Math.sin(nowMs / 75)) * 0.45;
+      c2d.save();
+      c2d.translate(rx, ry);
+      c2d.rotate(runner.dir.angle);
+      c2d.fillStyle = runner.dashTimer > 0 ? '#67E8F9' : skin.color;
+      c2d.shadowColor = skin.glow;
+      c2d.shadowBlur = 10;
+      c2d.beginPath();
+      c2d.moveTo(0, 0);
+      c2d.arc(0, 0, 8.2, mouth, Math.PI * 2 - mouth);
+      c2d.closePath();
+      c2d.fill();
+      c2d.restore();
+      c2d.shadowBlur = 0;
+    }
+
+    // 4 Fantasmas cyberpunk
+    ghosts.forEach((g) => {
+      const gx = (g.x + 0.5) * TILE;
+      const gy = (g.y + 0.5) * TILE;
+      const frightened = frightTimer > 0 && !g.eaten;
+      const flashWhite = frightened && frightTimer < 2.0 && Math.floor(nowMs / 130) % 2 === 0;
+
+      c2d.save();
+      c2d.translate(gx, gy);
+      if (!g.eaten) {
+        c2d.fillStyle = frightened ? (flashWhite ? '#F8FAFC' : '#2563EB') : g.color;
+        c2d.beginPath();
+        c2d.arc(0, -1, 7.5, Math.PI, 0);
+        c2d.lineTo(7.5, 7);
+        c2d.lineTo(3.5, 4.5);
+        c2d.lineTo(0, 7);
+        c2d.lineTo(-3.5, 4.5);
+        c2d.lineTo(-7.5, 7);
+        c2d.closePath();
+        c2d.fill();
+      }
+      // Ojos brillantes mirando hacia su dirección
+      c2d.fillStyle = '#FFFFFF';
+      c2d.beginPath();
+      c2d.arc(-2.6, -1.8, 2.2, 0, Math.PI * 2);
+      c2d.arc(2.6, -1.8, 2.2, 0, Math.PI * 2);
+      c2d.fill();
+      c2d.fillStyle = frightened ? '#FACC15' : '#0F172A';
+      c2d.beginPath();
+      c2d.arc(-2.6 + g.dir.x * 1, -1.8 + g.dir.y * 1, 1.1, 0, Math.PI * 2);
+      c2d.arc(2.6 + g.dir.x * 1, -1.8 + g.dir.y * 1, 1.1, 0, Math.PI * 2);
+      c2d.fill();
+      c2d.restore();
+    });
+
+    // Textos flotantes (200 -> 400 -> 800 -> 1600!)
+    floatTexts.forEach((ft) => {
+      c2d.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      c2d.font = '900 13px "Plus Jakarta Sans", Inter, sans-serif';
+      c2d.textAlign = 'center';
+      c2d.fillStyle = ft.color;
+      c2d.fillText(ft.text, ft.x, ft.y);
+    });
+    c2d.globalAlpha = 1;
+  }
+
+  function loop(ts) {
+    if (unmounted) return;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - (lastTs || ts)) / 1000));
+    lastTs = ts;
+    update(dt);
+    render(ts);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function renderSkins() {
+    const gridEl = q('#mz-skins-grid');
+    if (!gridEl) return;
+    const p = ctx.state.profile || {};
+    const unlocked = new Set(p.mazeUnlocked || ['cyber']);
+    const equipped = p.mazeSkin || 'cyber';
+
+    gridEl.innerHTML = skins
+      .map((s) => {
+        const owned = unlocked.has(s.id) || s.priceCoins === 0 || (p.isPro && s.proFree);
+        const active = equipped === s.id;
+        return `
+          <button type="button" data-mz-skin="${s.id}"
+            class="p-1.5 rounded-xl border text-center transition active:scale-95 space-y-1 ${
+              active ? 'bg-cyan-500/20 border-cyan-400/70 shadow' : 'bg-tg-bg/75 border-white/8 hover:bg-tg-card-hover'
+            }">
+            <div class="w-4 h-4 mx-auto rounded-full border border-white/30" style="background:${s.color};box-shadow:0 0 8px ${s.glow}"></div>
+            <p class="text-[9px] font-extrabold text-white truncate">${escapeHTML(s.name.split(' ')[0])}</p>
+            <p class="text-[8px] font-bold ${active ? 'text-cyan-200' : owned ? 'text-emerald-300' : 'text-amber-300'} truncate">
+              ${active ? '✓' : owned ? 'Lista' : `⚡${s.priceCoins}`}
+            </p>
+          </button>
+        `;
+      })
+      .join('');
+
+    gridEl.querySelectorAll('[data-mz-skin]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        soundEngine.play('click');
+        try {
+          const res = await api.selectArcadeSkin('maze', btn.dataset.mzSkin);
+          if (res.profile) ctx.updateProfile(res.profile);
+          ctx.showToast(res.message || 'Skin equipada', '👻');
+          renderSkins();
+        } catch (err) {
+          ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+        }
+      });
+    });
+  }
+
+  function renderLeaderboard() {
+    const list = q('#mz-board-list');
+    if (!list) return;
+    if (!leaderboard.length) {
+      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primero en conquistar el laberinto diario.</p>';
+      return;
+    }
+    list.innerHTML = leaderboard
+      .slice(0, 6)
+      .map(
+        (r, i) => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-tg-bg/65 text-xs">
+          <span class="font-bold text-slate-200 truncate">
+            ${i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`} ${escapeHTML(r.player_name)} ${r.is_pro ? '⭐' : ''}
+          </span>
+          <span class="font-black text-cyan-300 tabular-nums shrink-0">${formatNum(r.score)} pts · Nv.${r.wave_or_level}</span>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  // Swipes táctiles con Turn Buffering sobre el Canvas
+  let touchStart = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    touchStart = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touchStart || phase !== 'playing') return;
+    const dx = e.clientX - touchStart.x;
+    const dy = e.clientY - touchStart.y;
+    if (Math.hypot(dx, dy) >= 18) {
+      if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? 'right' : 'left');
+      else queueDir(dy > 0 ? 'down' : 'up');
+      touchStart = { x: e.clientX, y: e.clientY };
+    }
+  });
+  canvas.addEventListener('pointerup', () => { touchStart = null; });
+  canvas.addEventListener('pointercancel', () => { touchStart = null; });
+
+  container.querySelectorAll('[data-mzd]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      queueDir(btn.dataset.mzd);
+    });
+  });
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { if (phase === 'playing') e.preventDefault(); queueDir('left'); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { if (phase === 'playing') e.preventDefault(); queueDir('right'); }
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { if (phase === 'playing') e.preventDefault(); queueDir('up'); }
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { if (phase === 'playing') e.preventDefault(); queueDir('down'); }
+    if (e.key === ' ' && phase === 'playing') { e.preventDefault(); triggerDash(); }
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  q('#mz-start-btn').addEventListener('click', startGame);
+  q('#mz-retry-btn').addEventListener('click', startGame);
+  q('#mz-dash-btn').addEventListener('click', triggerDash);
+  q('#mz-revive-btn').addEventListener('click', handleRevive);
+  q('#mz-share-btn').addEventListener('click', async () => {
+    soundEngine.play('click');
+    const shareUrl = buildAppShareUrl({
+      startParam: 'maze',
+      botUsername: ctx.state.config.botUsername,
+      appShortName: ctx.state.config.appShortName,
+      fallbackQuery: { app: 'maze' },
+    });
+    const text = `👻 Cyber Maze 82 (${mazeTemplate.name}): hice ${formatNum(score)} pts (Nivel ${level}). ¿Superás mi puntaje en el laberinto de hoy? 👇`;
+    await copyToClipboard(`${text}\n${shareUrl}`);
+    shareViaTelegram({ shareUrl, text });
+  });
+
+  loadLevelMap();
+  renderSkins();
+  renderLeaderboard();
+  api
+    .getArcadeToday('maze')
+    .then((res) => {
+      if (unmounted) return;
+      if (res.dayKey && res.dayKey !== dayKey) {
+        dayKey = res.dayKey;
+        mazeTemplate = MAZES[hashDay(dayKey, MAZES.length)];
+        loadLevelMap();
+      }
+      if (Array.isArray(res.catalog) && res.catalog.length) skins = res.catalog;
+      leaderboard = res.leaderboard || [];
+      myBestScore = res.myBest?.score || 0;
+      q('#mz-best-hud').textContent = formatNum(myBestScore);
+      q('#mz-day-label').textContent = dayKey;
+      syncHud();
+      renderSkins();
+      renderLeaderboard();
+    })
+    .catch(() => {});
+
+  rafId = requestAnimationFrame(loop);
+
+  return {
+    onProfileUpdated() {
+      renderSkins();
+    },
+    unmount() {
+      unmounted = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKeyDown);
+    },
+  };
+}

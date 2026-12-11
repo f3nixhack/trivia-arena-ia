@@ -1,5 +1,5 @@
 /**
- * Registro declarativo de las 10 apps de F3nix Hub.
+ * Registro declarativo de las 12 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
@@ -30,6 +30,34 @@ export const HUB_APPS = [
     accentGrad: 'from-rose-500 via-pink-500 to-amber-400',
     themeHex: '#080912',
     tagline: 'Radios en vivo de todo el mundo con Modo Auto (segundo plano, pantalla apagada y controles al volante).',
+  },
+  {
+    id: 'phoenix',
+    name: 'Galactic Phoenix 88',
+    shortName: 'Phoenix 88',
+    category: 'game',
+    categoryLabel: 'Arcade · Naves',
+    icon: '🚀',
+    badge: '🆕 Jefes Boss',
+    badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/45',
+    cardClass: 'glass-phoenix',
+    accentGrad: 'from-indigo-500 via-purple-500 to-pink-500',
+    themeHex: '#050511',
+    tagline: 'Naves vertical estilo Galaga/Raiden: Triple disparo, Láser, Drones, Bomba PEM y Jefes gigantes.',
+  },
+  {
+    id: 'maze',
+    name: 'Cyber Maze 82',
+    shortName: 'Cyber Maze',
+    category: 'game',
+    categoryLabel: 'Arcade · Laberinto',
+    icon: '👻',
+    badge: '🆕 Pac-Dash',
+    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45',
+    cardClass: 'glass-maze',
+    accentGrad: 'from-cyan-400 via-sky-500 to-yellow-400',
+    themeHex: '#040712',
+    tagline: 'Laberinto cyberpunk diario estilo Pac-Man con 4 fantasmas IA, combos ×1600 y ⚡ DASH de escape.',
   },
   {
     id: 'turbo',

@@ -204,7 +204,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'bunker', 'radio', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'bunker', 'radio', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -243,6 +243,12 @@ async function openApp(appId, param = null) {
     } else if (valid === 'apex') {
       const mod = await import('./apps/apex/index.js');
       appState.activeInstance = mod.mountApexApp(viewport, sharedCtx);
+    } else if (valid === 'phoenix') {
+      const mod = await import('./apps/phoenix/index.js');
+      appState.activeInstance = mod.mountPhoenixApp(viewport, sharedCtx);
+    } else if (valid === 'maze') {
+      const mod = await import('./apps/maze/index.js');
+      appState.activeInstance = mod.mountMazeApp(viewport, sharedCtx);
     } else if (valid === 'trivia') {
       const mod = await import('./apps/trivia/index.js');
       appState.activeInstance = mod.mountTriviaApp(viewport, sharedCtx, { initialRoomCode: param });

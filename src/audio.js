@@ -118,6 +118,20 @@ class SoundEngine {
         this.tone(1318.5, 0.15, 0.2, { type: 'triangle', gain: 0.13 });
       } else if (type === 'drift') {
         this.tone(240 + Math.random() * 80, 0, 0.08, { type: 'sawtooth', gain: 0.032, endFreq: 160 });
+      } else if (type === 'laser') {
+        this.tone(920, 0, 0.055, { type: 'square', gain: 0.04, endFreq: 340 });
+      } else if (type === 'explode') {
+        this.tone(150, 0, 0.19, { type: 'sawtooth', gain: 0.1, endFreq: 42 });
+        this.tone(95, 0.02, 0.22, { type: 'triangle', gain: 0.09, endFreq: 34 });
+      } else if (type === 'emp') {
+        this.tone(680, 0, 0.42, { type: 'sine', gain: 0.12, endFreq: 85 });
+        this.tone(1200, 0.03, 0.35, { type: 'triangle', gain: 0.08, endFreq: 180 });
+      } else if (type === 'waka') {
+        this.tone(streak % 2 === 0 ? 310 : 410, 0, 0.05, { type: 'triangle', gain: 0.06, endFreq: streak % 2 === 0 ? 440 : 280 });
+      } else if (type === 'ghost_eat') {
+        this.tone(523.25, 0, 0.07, { type: 'square', gain: 0.08 });
+        this.tone(783.99, 0.06, 0.08, { type: 'square', gain: 0.09 });
+        this.tone(1174.66, 0.12, 0.16, { type: 'square', gain: 0.09 });
       }
     } catch {}
   }

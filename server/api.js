@@ -31,6 +31,8 @@ import {
   RUNNER_SKINS,
   TURBO_CARS,
   APEX_CARS,
+  PHOENIX_SHIPS,
+  MAZE_SKINS,
 } from './store.js';
 
 export const STARS_CATALOG = {
@@ -55,7 +57,7 @@ export const STARS_CATALOG = {
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA, Sin Humo, Escudo, Radio Favoritas y garajes de autos PRO sin anuncios en las 10 apps.',
+    description: 'Trivias IA, Escudo, Radio Favoritas, naves, autos y skins PRO sin anuncios en las 12 apps.',
     stars: 120,
   },
 };
@@ -280,7 +282,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['bunker', 'radio', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
+      apps: ['bunker', 'radio', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -376,9 +378,9 @@ async function routeApiRequest(request, env = {}) {
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: msg.chat.id,
         text:
-          '🔥 ¡Bienvenido a *F3nix Hub* (10 apps en 1)!\n\n' +
-          '🛰️ *Búnker IA* · 📻 *F3nix Radio* · 🏎️ *Turbo Rush 84* · 🏁 *Apex GP 90*\n' +
-          '⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?* · 🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo*\n\n' +
+          '🔥 ¡Bienvenido a *F3nix Hub* (12 apps en 1)!\n\n' +
+          '🚀 *Galactic Phoenix 88* · 👻 *Cyber Maze 82* · 🏎️ *Turbo Rush 84* · 🏁 *Apex GP 90*\n' +
+          '🛰️ *Búnker IA* · 📻 *F3nix Radio* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?* · 🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo*\n\n' +
           '📢 Canal oficial: @f3nixtech\n' +
           '💬 Comunidad: @Comunidad_De_Trading_y_Holding\n\n' +
           '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
@@ -1901,6 +1903,113 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       message: alreadyOwned ? `${car.name} equipada` : `¡${car.name} desbloqueada y equipada!`,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 8G. CLÁSICOS ARCADE (GALACTIC PHOENIX 88 & CYBER MAZE 82)
+  // ============================================================================
+  const arcadeTodayMatch = path.match(/^\/api\/arcade\/(phoenix|maze)\/today$/);
+  if (method === 'GET' && arcadeTodayMatch) {
+    const gameId = arcadeTodayMatch[1];
+    const dayKey = getTodayDateKey();
+    const leaderboard = await store.getArcadeLeaderboard(dayKey, gameId, 15);
+    const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
+    const catalog = gameId === 'phoenix' ? Object.values(PHOENIX_SHIPS) : Object.values(MAZE_SKINS);
+    return json({
+      ok: true,
+      gameId,
+      dayKey,
+      leaderboard,
+      myBest,
+      catalog,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  const arcadeRunMatch = path.match(/^\/api\/arcade\/(phoenix|maze)\/run$/);
+  if (method === 'POST' && arcadeRunMatch) {
+    const gameId = arcadeRunMatch[1];
+    const body = await readJsonBody(request);
+    const dayKey = getTodayDateKey();
+    const score = Math.max(0, Math.min(500000, Math.round(Number(body.score || 0))));
+    const waveOrLevel = Math.max(1, Math.min(99, Math.round(Number(body.waveOrLevel || 1))));
+    const detail = safeSlice(body.detail || '', 48);
+    const skinId = safeSlice(body.skinId || '', 24);
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Jugador';
+    const profile = formatPublicProfile(user);
+
+    const saved = await store.saveArcadeScore({
+      day_key: dayKey,
+      game_id: gameId,
+      user_id: user.telegram_id,
+      player_name: playerName,
+      avatar_initial: safeInitial(playerName, 'J'),
+      score,
+      wave_or_level: waveOrLevel,
+      detail,
+      skin_id: skinId,
+      chat_instance: body.chatInstance || auth.chatInstance || null,
+      is_pro: profile.isPro,
+      created_at: new Date().toISOString(),
+    });
+
+    const coinsAward = score > 0 ? Math.max(15, Math.min(90, Math.round(score / 140))) : 0;
+    const xpAward = Math.max(15, Math.min(180, Math.round(score / 100)));
+    const missionField = gameId === 'phoenix' ? 'daily_mission_runner' : 'daily_mission_trivia';
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + coinsAward,
+      xp: (user.xp || 0) + xpAward,
+      first_name: playerName,
+      daily_mission_date: dayKey,
+      [missionField]: true,
+    });
+    Object.assign(user, updated || {});
+
+    const leaderboard = await store.getArcadeLeaderboard(dayKey, gameId, 15);
+    return json({
+      ok: true,
+      isRecord: saved.isRecord,
+      coinsAward,
+      leaderboard,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  const arcadeSkinMatch = path.match(/^\/api\/arcade\/(phoenix|maze)\/skin$/);
+  if (method === 'POST' && arcadeSkinMatch) {
+    const gameId = arcadeSkinMatch[1];
+    const body = await readJsonBody(request);
+    const dict = gameId === 'phoenix' ? PHOENIX_SHIPS : MAZE_SKINS;
+    const item = dict[body.skinId];
+    if (!item) return json({ ok: false, error: 'Elemento no encontrado.' }, 404);
+
+    const profile = formatPublicProfile(user);
+    const ownedList = gameId === 'phoenix' ? profile.phoenixUnlocked : profile.mazeUnlocked;
+    const unlocked = new Set(ownedList || [gameId === 'phoenix' ? 'mk88' : 'cyber']);
+    const alreadyOwned = unlocked.has(item.id) || item.priceCoins === 0 || (profile.isPro && item.proFree);
+
+    let nextCoins = user.coins ?? 50;
+    if (!alreadyOwned) {
+      if (nextCoins < item.priceCoins) {
+        return json({ ok: false, error: `Necesitás ${item.priceCoins} ⚡ F3nix Coins (o F3nix PRO).` }, 400);
+      }
+      nextCoins -= item.priceCoins;
+    }
+    unlocked.add(item.id);
+
+    const patch =
+      gameId === 'phoenix'
+        ? { coins: nextCoins, phoenix_ship: item.id, phoenix_unlocked: [...unlocked] }
+        : { coins: nextCoins, maze_skin: item.id, maze_unlocked: [...unlocked] };
+
+    const updated = await store.updateUser(user.telegram_id, patch);
+    Object.assign(user, updated || {});
+
+    return json({
+      ok: true,
+      message: alreadyOwned ? `${item.name} equipado` : `¡${item.name} desbloqueado y equipado!`,
       profile: formatPublicProfile(user),
     });
   }

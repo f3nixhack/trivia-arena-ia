@@ -201,6 +201,92 @@ export const APEX_CARS = {
   },
 };
 
+export const PHOENIX_SHIPS = {
+  mk88: {
+    id: 'mk88',
+    name: 'Phoenix 88',
+    tag: 'Equilibrada',
+    priceCoins: 0,
+    proFree: true,
+    hull: '#F8FAFC',
+    wing: '#EF4444',
+    glow: '#38BDF8',
+    fireRate: 1.0,
+    startDrones: 0,
+    startBombs: 1,
+    startShield: false,
+    startWeapon: 'normal',
+  },
+  viper: {
+    id: 'viper',
+    name: 'Viper Cian',
+    tag: '+20% Cadencia',
+    priceCoins: 150,
+    proFree: true,
+    hull: '#22D3EE',
+    wing: '#0284C7',
+    glow: '#67E8F9',
+    fireRate: 1.2,
+    startDrones: 0,
+    startBombs: 1,
+    startShield: false,
+    startWeapon: 'normal',
+  },
+  valkyrie: {
+    id: 'valkyrie',
+    name: 'Valkyrie Gold',
+    tag: '1 Dron inicial',
+    priceCoins: 300,
+    proFree: true,
+    hull: '#FACC15',
+    wing: '#1E293B',
+    glow: '#FDE047',
+    fireRate: 1.1,
+    startDrones: 1,
+    startBombs: 1,
+    startShield: false,
+    startWeapon: 'normal',
+  },
+  spectre: {
+    id: 'spectre',
+    name: 'Spectre Void',
+    tag: 'Escudo + 2 PEM',
+    priceCoins: 450,
+    proFree: true,
+    hull: '#C084FC',
+    wing: '#6D28D9',
+    glow: '#F472B6',
+    fireRate: 1.14,
+    startDrones: 0,
+    startBombs: 2,
+    startShield: true,
+    startWeapon: 'normal',
+  },
+  solar_pro: {
+    id: 'solar_pro',
+    name: 'Solar Fénix',
+    tag: 'PRO · Triple',
+    priceCoins: 900,
+    proFree: true,
+    hull: '#F97316',
+    wing: '#FACC15',
+    glow: '#38BDF8',
+    fireRate: 1.22,
+    startDrones: 1,
+    startBombs: 2,
+    startShield: true,
+    startWeapon: 'triple',
+  },
+};
+
+export const MAZE_SKINS = {
+  cyber: { id: 'cyber', name: 'Gold 82', tag: 'Clásico', priceCoins: 0, proFree: true, color: '#FACC15', glow: '#FDE047' },
+  tron: { id: 'tron', name: 'Cian Tron', tag: 'Neón', priceCoins: 150, proFree: true, color: '#22D3EE', glow: '#67E8F9' },
+  plasma: { id: 'plasma', name: 'Magenta', tag: 'Synth', priceCoins: 250, proFree: true, color: '#F472B6', glow: '#EC4899' },
+  matrix: { id: 'matrix', name: 'Matrix', tag: 'Hacker', priceCoins: 400, proFree: true, color: '#34D399', glow: '#10B981' },
+  phoenix_pro: { id: 'phoenix_pro', name: 'Fénix PRO', tag: 'PRO', priceCoins: 800, proFree: true, color: '#FB923C', glow: '#FDE047' },
+};
+
 export function getTodayDateKey() {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
@@ -256,6 +342,7 @@ function getMemoryStore() {
   if (!m.radioFavorites) m.radioFavorites = [];
   if (!m.turboRuns) m.turboRuns = [];
   if (!m.apexRuns) m.apexRuns = [];
+  if (!m.arcadeScores) m.arcadeScores = [];
   return m;
 }
 
@@ -342,6 +429,10 @@ export function formatPublicProfile(user) {
     turboUnlocked: Array.isArray(user.turbo_unlocked) ? user.turbo_unlocked : ['gt84'],
     apexCar: user.apex_car || 'red90',
     apexUnlocked: Array.isArray(user.apex_unlocked) ? user.apex_unlocked : ['red90'],
+    phoenixShip: user.phoenix_ship || 'mk88',
+    phoenixUnlocked: Array.isArray(user.phoenix_unlocked) ? user.phoenix_unlocked : ['mk88'],
+    mazeSkin: user.maze_skin || 'cyber',
+    mazeUnlocked: Array.isArray(user.maze_unlocked) ? user.maze_unlocked : ['cyber'],
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }
@@ -1415,6 +1506,55 @@ export function createStore(env) {
     return { isRecord: true, row: rows?.[0] || record };
   }
 
+  // ---- CLÁSICOS ARCADE (GALACTIC PHOENIX 88 & CYBER MAZE 82) ----
+  async function getArcadeLeaderboard(dayKey, gameId, limit = 15) {
+    if (!useSupabase) {
+      return getMemoryStore()
+        .arcadeScores.filter((r) => r.day_key === dayKey && r.game_id === gameId)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+    }
+    return (
+      (await sbFetch(
+        env,
+        `arcade_scores?day_key=eq.${encodeURIComponent(dayKey)}&game_id=eq.${encodeURIComponent(gameId)}&select=*&order=score.desc&limit=${limit}`
+      )) || []
+    );
+  }
+
+  async function saveArcadeScore(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.arcadeScores.findIndex(
+        (r) =>
+          r.day_key === record.day_key &&
+          r.game_id === record.game_id &&
+          r.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        const isRecord = record.score > mem.arcadeScores[idx].score;
+        if (isRecord) mem.arcadeScores[idx] = { ...mem.arcadeScores[idx], ...record };
+        return { isRecord, row: mem.arcadeScores[idx] };
+      }
+      mem.arcadeScores.push(record);
+      return { isRecord: true, row: record };
+    }
+    const existing = await sbFetch(
+      env,
+      `arcade_scores?day_key=eq.${encodeURIComponent(record.day_key)}&game_id=eq.${encodeURIComponent(record.game_id)}&user_id=eq.${encodeURIComponent(record.user_id)}&select=score&limit=1`
+    );
+    const prevScore = existing?.[0]?.score || 0;
+    if (existing?.length && prevScore >= record.score) {
+      return { isRecord: false, row: existing[0] };
+    }
+    const rows = await sbFetch(env, 'arcade_scores?on_conflict=day_key,game_id,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return { isRecord: true, row: rows?.[0] || record };
+  }
+
   // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
@@ -1476,6 +1616,8 @@ export function createStore(env) {
     saveTurboRun,
     getApexLeaderboard,
     saveApexRun,
+    getArcadeLeaderboard,
+    saveArcadeScore,
     recordStarsPayment,
   };
 }

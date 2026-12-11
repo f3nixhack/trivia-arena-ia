@@ -234,6 +234,24 @@ export const api = {
     return apiRequest('/api/apex/car', { method: 'POST', body: { carId } });
   },
 
+  // Clásicos Arcade (Galactic Phoenix 88 & Cyber Maze 82)
+  getArcadeToday(gameId) {
+    return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/today`, { method: 'GET' });
+  },
+  submitArcadeRun(gameId, payload) {
+    return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/run`, {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+  selectArcadeSkin(gameId, skinId) {
+    return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/skin`, {
+      method: 'POST',
+      body: { skinId },
+    });
+  },
+
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType, extra = {}) {
     return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType, ...extra } });
