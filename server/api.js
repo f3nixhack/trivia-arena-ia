@@ -48,7 +48,7 @@ export const STARS_CATALOG = {
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA y Escudo Chat ilimitados, cero anuncios, todas las skins y badge dorado en las 6 apps.',
+    description: 'Trivias IA, Sin Humo y Escudo ilimitados, cero anuncios, todas las skins y badge dorado en las 7 apps.',
     stars: 120,
   },
 };

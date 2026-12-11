@@ -141,10 +141,25 @@ function updateProfile(profile) {
 
 async function watchRewardedAdFlow(rewardType = null, extra = {}) {
   const adsgramBlockId = appState.config.adsgramBlockId || import.meta.env.VITE_ADSGRAM_BLOCK_ID;
+  let moderationFallback = false;
 
   if (adsgramBlockId && window.Adsgram) {
     const adController = window.Adsgram.init({ blockId: String(adsgramBlockId) });
-    await adController.show();
+    try {
+      await adController.show();
+    } catch (adErr) {
+      const rawMsg = String(adErr?.description || adErr?.message || '');
+      // Mientras Adsgram aprueba el bloque (4–6 hs en moderación), no bloqueamos al usuario ni mostramos URLs técnicas en inglés
+      if (/not active|moderation/i.test(rawMsg)) {
+        moderationFallback = true;
+      } else if (/no fill|no ad|empty|not available/i.test(rawMsg)) {
+        throw new Error('No hay anuncios disponibles ahora. Probá de nuevo en unos minutos.');
+      } else if (/close|cancel|skip|abort/i.test(rawMsg)) {
+        throw new Error('Cerraste el anuncio antes de terminar.');
+      } else {
+        throw new Error('No se pudo cargar el anuncio en este momento.');
+      }
+    }
   } else {
     showToast('Mostrando anuncio de prueba (2s)...', '🎬');
     await new Promise((r) => setTimeout(r, 2000));
@@ -155,7 +170,12 @@ async function watchRewardedAdFlow(rewardType = null, extra = {}) {
     updateProfile(res.profile);
     soundEngine.play('powerup');
     triggerHaptic('success');
-    showToast(res.message || '¡Recompensa acreditada!', '🎁');
+    showToast(
+      moderationFallback
+        ? `Anuncios en revisión · ${res.message || '¡Recompensa acreditada!'}`
+        : res.message || '¡Recompensa acreditada!',
+      '🎁'
+    );
     return res;
   }
   return { ok: true };
