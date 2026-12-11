@@ -1,5 +1,5 @@
 /**
- * Registro declarativo de las 12 apps de F3nix Hub.
+ * Registro declarativo de las 13 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
@@ -16,6 +16,20 @@ export const HUB_APPS = [
     accentGrad: 'from-emerald-400 via-teal-400 to-sky-500',
     themeHex: '#050A12',
     tagline: 'Resumen 60s + Audio, Anti-Clickbait, Foto Limpia EXIF, Bóveda AES-256, QR Seguro y 3 minijuegos.',
+  },
+  {
+    id: 'bjj',
+    name: 'BJJ F3nix Arena',
+    shortName: 'BJJ Arena',
+    category: 'game',
+    categoryLabel: 'Tatami · 3 Modos',
+    icon: '🥋',
+    badge: '🆕 Tatami Pro',
+    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+    cardClass: 'glass-bjj',
+    accentGrad: 'from-emerald-500 via-amber-400 to-red-500',
+    themeHex: '#070A0D',
+    tagline: 'Combo Tatami con técnicas reales, Sparring IBJJF por posiciones, Árbitro 4s y cinturones con grados.',
   },
   {
     id: 'radio',

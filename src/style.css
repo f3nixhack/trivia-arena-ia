@@ -126,6 +126,14 @@ body[data-app="maze"].arena-backdrop {
     radial-gradient(520px circle at 50% 105%, rgba(168, 85, 247, 0.15), transparent 60%);
 }
 
+body[data-app="bjj"].arena-backdrop {
+  background-color: #070A0D;
+  background-image:
+    radial-gradient(620px circle at 18% -5%, rgba(16, 185, 129, 0.19), transparent 56%),
+    radial-gradient(560px circle at 88% 22%, rgba(245, 158, 11, 0.16), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(220, 38, 38, 0.14), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -269,6 +277,14 @@ body[data-app="maze"].arena-backdrop {
     0 12px 28px -12px rgba(34, 211, 238, 0.34);
 }
 
+.glass-bjj {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(12, 16, 22, 0.95) 52%, rgba(245, 158, 11, 0.2) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 12px 28px -12px rgba(16, 185, 129, 0.32);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -360,6 +376,15 @@ body[data-app="maze"].arena-backdrop {
     0 10px 26px -6px rgba(6, 182, 212, 0.46);
 }
 
+.btn-hero-bjj {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #059669 0%, #D97706 52%, #DC2626 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    0 10px 26px -6px rgba(217, 119, 6, 0.46);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
@@ -369,7 +394,8 @@ body[data-app="maze"].arena-backdrop {
 .btn-hero-turbo::after,
 .btn-hero-apex::after,
 .btn-hero-phoenix::after,
-.btn-hero-maze::after {
+.btn-hero-maze::after,
+.btn-hero-bjj::after {
   content: "";
   position: absolute;
   inset: 0;

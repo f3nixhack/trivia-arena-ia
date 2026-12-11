@@ -287,6 +287,14 @@ export const MAZE_SKINS = {
   phoenix_pro: { id: 'phoenix_pro', name: 'Fénix PRO', tag: 'PRO', priceCoins: 800, proFree: true, color: '#FB923C', glow: '#FDE047' },
 };
 
+export const BJJ_GIS = {
+  classic_white: { id: 'classic_white', name: 'Gi Blanco', tag: 'Clásico', priceCoins: 0, proFree: true, primary: '#F8FAFC', trim: '#94A3B8' },
+  comp_blue: { id: 'comp_blue', name: 'Gi Azul', tag: 'IBJJF', priceCoins: 150, proFree: true, primary: '#2563EB', trim: '#93C5FD' },
+  ninja_black: { id: 'ninja_black', name: 'Gi Negro', tag: 'Samurai', priceCoins: 300, proFree: true, primary: '#18181B', trim: '#F43F5E' },
+  nogi_crimson: { id: 'nogi_crimson', name: 'No-Gi Rojo', tag: 'Rashguard', priceCoins: 450, proFree: true, primary: '#DC2626', trim: '#FACC15' },
+  fenix_pro_gi: { id: 'fenix_pro_gi', name: 'Fénix PRO', tag: 'PRO · Oro', priceCoins: 850, proFree: true, primary: '#F59E0B', trim: '#FEF08A' },
+};
+
 export function getTodayDateKey() {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
@@ -433,6 +441,9 @@ export function formatPublicProfile(user) {
     phoenixUnlocked: Array.isArray(user.phoenix_unlocked) ? user.phoenix_unlocked : ['mk88'],
     mazeSkin: user.maze_skin || 'cyber',
     mazeUnlocked: Array.isArray(user.maze_unlocked) ? user.maze_unlocked : ['cyber'],
+    bjjXp: user.bjj_xp || 0,
+    bjjGi: user.bjj_gi || 'classic_white',
+    bjjUnlocked: Array.isArray(user.bjj_unlocked) ? user.bjj_unlocked : ['classic_white'],
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }

@@ -85,7 +85,7 @@ export function parseInitialRoute() {
   }
   if (urlParams.get('app')) {
     const a = urlParams.get('app').toLowerCase();
-    if (['hub', 'bunker', 'radio', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
+    if (['hub', 'bunker', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
       return { app: a, param: urlParams.get('station') || urlParams.get('tab') || urlParams.get('code') || null };
     }
     if (a === 'ayer') {
@@ -113,6 +113,8 @@ export function parseInitialRoute() {
     if (lower === 'apex' || lower.startsWith('apex_')) return { app: 'apex', param: null };
     if (lower === 'phoenix' || lower.startsWith('phoenix_')) return { app: 'phoenix', param: null };
     if (lower === 'maze' || lower.startsWith('maze_')) return { app: 'maze', param: null };
+    if (lower === 'bjj') return { app: 'bjj', param: null };
+    if (lower.startsWith('bjj_')) return { app: 'bjj', param: lower.slice(4) };
     if (lower === 'trivia') return { app: 'trivia', param: null };
     if (lower === 'ayer' || lower.startsWith('ayer_')) return { app: 'trivia', param: '__AYER__' };
     if (lower === 'chamuyo' || lower.startsWith('chamuyo_')) return { app: 'chamuyo', param: null };
