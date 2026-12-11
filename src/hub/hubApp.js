@@ -47,12 +47,12 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                6 apps ligeras: juegos, noticias reales del día y utilidades para grupos.
+                7 apps ligeras: noticias con audio, ciberseguridad local y juegos en vivo.
               </p>
             </div>
-            <button type="button" data-launch="chamuyo"
-              class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-tr from-orange-500 to-rose-600 text-white font-display font-extrabold text-xs shadow-lg shadow-orange-500/25 active:scale-95 transition">
-              🗞️ Real o<br/>Chamuyo
+            <button type="button" data-launch="bunker"
+              class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-sky-500 text-white font-display font-extrabold text-xs shadow-lg shadow-teal-500/25 active:scale-95 transition">
+              🛰️ Abrir<br/>Búnker IA
             </button>
           </div>
         </div>
@@ -110,7 +110,7 @@ export function mountHubApp(container, ctx) {
         <!-- Filtros rápidos en grilla limpia (sin scroll) -->
         <div class="grid grid-cols-4 gap-1.5">
           ${[
-            { id: 'all', label: 'Todas (6)' },
+            { id: 'all', label: 'Todas (7)' },
             { id: 'news', label: '🗞️ Diario' },
             { id: 'game', label: '🎮 Juegos' },
             { id: 'utility', label: '🛠️ Útiles' },
@@ -388,7 +388,7 @@ export function mountHubApp(container, ctx) {
           <div class="flex items-center justify-between">
             <div>
               <h3 class="font-display text-sm font-extrabold text-white flex items-center gap-1.5">
-                🧪 Laboratorio · Votá la App #5
+                🧪 Laboratorio · Votá la próxima app
               </h3>
               <p class="text-[11px] text-slate-400 mt-0.5">Elegí qué construimos primero para la comunidad</p>
             </div>

@@ -90,6 +90,8 @@ function getMemoryStore() {
   if (!m.newsEditions) m.newsEditions = new Map();
   if (!m.chamuyoPlays) m.chamuyoPlays = [];
   if (!m.mandoRuns) m.mandoRuns = [];
+  if (!m.bunkerReports) m.bunkerReports = [];
+  if (!m.bunkerScores) m.bunkerScores = [];
   return m;
 }
 
@@ -957,6 +959,116 @@ export function createStore(env) {
     }));
   }
 
+  // ---- BÚNKER IA: MURO DE REPORTES COMUNITARIO + MINIJUEGOS ----
+  async function getBunkerReportsWall() {
+    let rows = [];
+    if (!useSupabase) {
+      rows = getMemoryStore().bunkerReports;
+    } else {
+      rows = (await sbFetch(env, 'bunker_reports?select=*&order=created_at.desc&limit=300')) || [];
+    }
+
+    const groups = new Map();
+    for (const r of rows) {
+      const prev = groups.get(r.pattern_key) || {
+        patternKey: r.pattern_key,
+        displayTarget: r.display_target,
+        category: r.category || 'phishing',
+        description: r.description,
+        reportCount: 0,
+        verifiedCommunity: false,
+        lastReportedAt: r.created_at,
+      };
+      prev.reportCount += 1;
+      if (prev.reportCount >= 5) prev.verifiedCommunity = true;
+      groups.set(r.pattern_key, prev);
+    }
+
+    return [...groups.values()]
+      .sort((a, b) => b.reportCount - a.reportCount || b.lastReportedAt.localeCompare(a.lastReportedAt))
+      .slice(0, 12);
+  }
+
+  async function addBunkerReport({ patternKey, displayTarget, category, description, reporterId, reporterName }) {
+    const record = {
+      pattern_key: patternKey,
+      display_target: displayTarget,
+      category: category || 'phishing',
+      description,
+      reporter_id: reporterId,
+      reporter_name: reporterName,
+      created_at: new Date().toISOString(),
+    };
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const exists = mem.bunkerReports.some(
+        (r) => r.pattern_key === patternKey && r.reporter_id === reporterId
+      );
+      if (!exists) mem.bunkerReports.unshift(record);
+      return { duplicated: exists, wall: await getBunkerReportsWall() };
+    }
+
+    const existing = await sbFetch(
+      env,
+      `bunker_reports?pattern_key=eq.${encodeURIComponent(patternKey)}&reporter_id=eq.${encodeURIComponent(reporterId)}&select=id&limit=1`
+    );
+    if (existing && existing.length > 0) {
+      return { duplicated: true, wall: await getBunkerReportsWall() };
+    }
+    await sbFetch(env, 'bunker_reports', { method: 'POST', body: record });
+    return { duplicated: false, wall: await getBunkerReportsWall() };
+  }
+
+  async function saveBunkerScore(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.bunkerScores.findIndex(
+        (s) =>
+          s.edition_key === record.edition_key &&
+          s.minigame === record.minigame &&
+          s.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        if (record.score > mem.bunkerScores[idx].score) {
+          mem.bunkerScores[idx] = { ...mem.bunkerScores[idx], ...record };
+        }
+        return { isNew: false, row: mem.bunkerScores[idx] };
+      }
+      mem.bunkerScores.push(record);
+      return { isNew: true, row: record };
+    }
+
+    const existing = await sbFetch(
+      env,
+      `bunker_scores?edition_key=eq.${encodeURIComponent(record.edition_key)}&minigame=eq.${encodeURIComponent(record.minigame)}&user_id=eq.${encodeURIComponent(record.user_id)}&select=score&limit=1`
+    );
+    const isNew = !(existing && existing.length > 0);
+    if (!isNew && Number(existing[0].score || 0) >= record.score) {
+      return { isNew: false, row: existing[0] };
+    }
+    const rows = await sbFetch(env, 'bunker_scores?on_conflict=edition_key,minigame,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return { isNew, row: rows?.[0] || record };
+  }
+
+  async function getBunkerLeaderboard(editionKey, minigame) {
+    if (!useSupabase) {
+      return getMemoryStore()
+        .bunkerScores.filter((s) => s.edition_key === editionKey && s.minigame === minigame)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 12);
+    }
+    return (
+      (await sbFetch(
+        env,
+        `bunker_scores?edition_key=eq.${encodeURIComponent(editionKey)}&minigame=eq.${encodeURIComponent(minigame)}&select=*&order=score.desc&limit=12`
+      )) || []
+    );
+  }
+
   // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
@@ -1008,6 +1120,10 @@ export function createStore(env) {
     getUserMandoRun,
     saveMandoRun,
     getMandoLeaderboard,
+    getBunkerReportsWall,
+    addBunkerReport,
+    saveBunkerScore,
+    getBunkerLeaderboard,
     recordStarsPayment,
   };
 }

@@ -182,7 +182,9 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId) ? appId : 'hub';
+  const valid = ['hub', 'bunker', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+    ? appId
+    : 'hub';
 
   if (appState.activeInstance?.unmount) {
     try {
@@ -206,6 +208,9 @@ async function openApp(appId, param = null) {
     if (valid === 'hub') {
       const mod = await import('./hub/hubApp.js');
       appState.activeInstance = mod.mountHubApp(viewport, sharedCtx);
+    } else if (valid === 'bunker') {
+      const mod = await import('./apps/bunker/index.js');
+      appState.activeInstance = mod.mountBunkerApp(viewport, sharedCtx, { initialTab: param });
     } else if (valid === 'trivia') {
       const mod = await import('./apps/trivia/index.js');
       appState.activeInstance = mod.mountTriviaApp(viewport, sharedCtx, { initialRoomCode: param });

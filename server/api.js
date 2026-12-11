@@ -13,6 +13,11 @@ import {
   getIsoWeekKey,
 } from './modules/news.js';
 import {
+  generateBunkerDailyBrief,
+  analyzeClickbaitSinHumo,
+  normalizeScamPattern,
+} from './modules/bunker.js';
+import {
   createStore,
   formatPublicProfile,
   generateRoomCode,
@@ -268,7 +273,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
+      apps: ['bunker', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -1412,6 +1417,165 @@ async function routeApiRequest(request, env = {}) {
       },
       leaderboard,
       myPreviousScore,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 8C. BÚNKER IA — CENTRO DE INTELIGENCIA DIARIO (HOY, SIN HUMO, ARENA Y MURO)
+  // ============================================================================
+  if (method === 'GET' && path === '/api/bunker/today') {
+    const dateKey = getTodayDateKey();
+    const editionKey = `BUNKER_${dateKey}`;
+    let edition = await store.getNewsEdition(editionKey);
+
+    if (!edition) {
+      const generated = await generateBunkerDailyBrief({ dateKey, env });
+      edition = await store.saveNewsEdition({
+        editionKey,
+        gameType: 'bunker',
+        title: `Búnker IA · ${dateKey}`,
+        payload: generated,
+        source: generated.source,
+      });
+    }
+
+    const [reportsWall, hunterBoard] = await Promise.all([
+      store.getBunkerReportsWall(),
+      store.getBunkerLeaderboard(editionKey, 'hunter'),
+    ]);
+
+    return json({
+      ok: true,
+      editionKey,
+      dateKey,
+      source: edition.source,
+      data: edition.payload,
+      reportsWall,
+      hunterBoard,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/bunker/clickbait') {
+    const body = await readJsonBody(request);
+    const text = String(body.text || '').trim();
+    if (text.length < 8) {
+      return json({ ok: false, error: 'Pegá un titular o texto un poco más largo.' }, 400);
+    }
+
+    const profile = formatPublicProfile(user);
+    if (!profile.isPro && profile.escudoScansRemaining <= 0) {
+      return json(
+        {
+          ok: false,
+          code: 'ESCUDO_LIMIT_REACHED',
+          error: 'Usaste tus análisis IA gratis de hoy. Mirá un anuncio corto (+2) o activá F3nix PRO.',
+          profile,
+        },
+        429
+      );
+    }
+
+    const result = await analyzeClickbaitSinHumo({ text, env });
+    const patch = { xp: (user.xp || 0) + 15 };
+    if (!profile.isPro) {
+      patch.escudo_scans_used = (user.escudo_scans_used || 0) + 1;
+    }
+    const updated = await store.updateUser(user.telegram_id, patch);
+    Object.assign(user, updated || patch);
+
+    return json({
+      ok: true,
+      result,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/bunker/report') {
+    const body = await readJsonBody(request);
+    const target = safeSlice(body.target, 90);
+    const description = safeSlice(body.description, 180);
+    const category = ['phishing', 'whatsapp', 'banco', 'correo', 'otro'].includes(body.category)
+      ? body.category
+      : 'phishing';
+
+    if (target.length < 4 || description.length < 8) {
+      return json({ ok: false, error: 'Indicá el enlace/número y una breve descripción de la estafa.' }, 400);
+    }
+
+    const patternKey = normalizeScamPattern(target);
+    const reporterName = safeSlice(body.reporterName || user.first_name, 24) || 'Agente';
+    const res = await store.addBunkerReport({
+      patternKey,
+      displayTarget: target,
+      category,
+      description,
+      reporterId: user.telegram_id,
+      reporterName,
+    });
+
+    let coinsAward = 0;
+    if (!res.duplicated) {
+      coinsAward = 25;
+      const updated = await store.updateUser(user.telegram_id, {
+        coins: (user.coins ?? 50) + coinsAward,
+        xp: (user.xp || 0) + 30,
+      });
+      Object.assign(user, updated || {});
+    }
+
+    return json({
+      ok: true,
+      duplicated: res.duplicated,
+      coinsAward,
+      reportsWall: res.wall,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/bunker/score') {
+    const body = await readJsonBody(request);
+    const minigame = ['hunter', 'wordle', 'timeline', 'scam_quiz'].includes(body.minigame)
+      ? body.minigame
+      : 'hunter';
+    const dateKey = getTodayDateKey();
+    const editionKey = `BUNKER_${dateKey}`;
+    const score = Math.max(0, Math.min(10000, Math.round(Number(body.score || 0))));
+    const detail = safeSlice(body.detail || '', 60);
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Agente';
+    const profile = formatPublicProfile(user);
+
+    const saved = await store.saveBunkerScore({
+      edition_key: editionKey,
+      minigame,
+      user_id: user.telegram_id,
+      player_name: playerName,
+      avatar_initial: safeInitial(playerName, 'A'),
+      score,
+      detail,
+      chat_instance: body.chatInstance || auth.chatInstance || null,
+      is_pro: profile.isPro,
+      created_at: new Date().toISOString(),
+    });
+
+    let coinsAward = 0;
+    if (saved.isNew && score > 0) {
+      coinsAward = Math.max(20, Math.min(80, Math.round(score / 60)));
+      const updated = await store.updateUser(user.telegram_id, {
+        coins: (user.coins ?? 50) + coinsAward,
+        xp: (user.xp || 0) + Math.max(25, Math.round(score / 40)),
+        daily_mission_date: dateKey,
+        daily_mission_trivia: true,
+      });
+      Object.assign(user, updated || {});
+    }
+
+    const leaderboard = await store.getBunkerLeaderboard(editionKey, minigame);
+    return json({
+      ok: true,
+      coinsAward,
+      leaderboard,
       profile: formatPublicProfile(user),
     });
   }

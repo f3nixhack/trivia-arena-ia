@@ -78,6 +78,14 @@ body[data-app="mando"].arena-backdrop {
     radial-gradient(560px circle at 85% 90%, rgba(139, 92, 246, 0.16), transparent 58%);
 }
 
+body[data-app="bunker"].arena-backdrop {
+  background-color: #050A12;
+  background-image:
+    radial-gradient(620px circle at 12% -5%, rgba(16, 185, 129, 0.17), transparent 56%),
+    radial-gradient(560px circle at 92% 18%, rgba(6, 182, 212, 0.16), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(14, 165, 233, 0.1), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -173,6 +181,14 @@ body[data-app="mando"].arena-backdrop {
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
+.glass-bunker {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(9, 17, 30, 0.94) 52%, rgba(6, 182, 212, 0.2) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.38);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 12px 28px -12px rgba(16, 185, 129, 0.32);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -210,10 +226,20 @@ body[data-app="mando"].arena-backdrop {
     0 10px 26px -6px rgba(14, 165, 233, 0.42);
 }
 
+.btn-hero-bunker {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #059669 0%, #0D9488 50%, #0284C7 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    0 10px 26px -6px rgba(13, 148, 136, 0.45);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
-.btn-hero-shield::after {
+.btn-hero-shield::after,
+.btn-hero-bunker::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -121,9 +121,46 @@ export function runHeuristicScan(rawText) {
   };
 }
 
+async function checkUrlhausPassive(urls) {
+  if (!Array.isArray(urls) || urls.length === 0) return null;
+  const target = /^https?:\/\//i.test(urls[0]) ? urls[0] : `https://${urls[0]}`;
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 1800);
+  try {
+    const res = await fetch('https://urlhaus-api.abuse.ch/v1/url/', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `url=${encodeURIComponent(target)}`,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.query_status === 'ok') {
+      return {
+        listed: true,
+        threat: data.threat || 'malware/phishing',
+        status: data.url_status || 'reported',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 export async function analyzeMessageWithEscudo({ text, env }) {
   const cleanText = String(text || '').trim().slice(0, 1800);
   const heur = runHeuristicScan(cleanText);
+  const urlhausHit = await checkUrlhausPassive(heur.urls);
+  if (urlhausHit?.listed) {
+    heur.heuristicScore = Math.min(100, Math.max(heur.heuristicScore + 65, 92));
+    heur.heuristicVerdict = 'danger';
+    heur.redFlags.unshift(
+      `¡Lista negra URLhaus! Enlace reportado internacionalmente por ${urlhausHit.threat} (${urlhausHit.status}).`
+    );
+  }
 
   const fallbackResult = buildHeuristicFallback(heur, cleanText);
 

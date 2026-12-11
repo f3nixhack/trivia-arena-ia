@@ -1,8 +1,22 @@
 /**
- * Registro declarativo de las 6 apps de F3nix Hub.
+ * Registro declarativo de las 7 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
+  {
+    id: 'bunker',
+    name: 'Búnker IA',
+    shortName: 'Búnker',
+    category: 'news',
+    categoryLabel: 'Centro de Inteligencia',
+    icon: '🛰️',
+    badge: '⭐ Súper App',
+    badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/45',
+    cardClass: 'glass-bunker',
+    accentGrad: 'from-emerald-400 via-teal-400 to-sky-500',
+    themeHex: '#050A12',
+    tagline: 'Resumen 60s + Audio, Anti-Clickbait, Foto Limpia EXIF, Bóveda AES-256, QR Seguro y 3 minijuegos.',
+  },
   {
     id: 'trivia',
     name: 'Trivia Arena IA',

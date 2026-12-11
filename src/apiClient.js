@@ -161,6 +161,28 @@ export const api = {
     return apiRequest('/api/news/ayer', { method: 'GET', customName: playerName });
   },
 
+  // Búnker IA — Centro de Inteligencia Diario
+  getBunkerToday() {
+    return apiRequest('/api/bunker/today', { method: 'GET' });
+  },
+  analyzeClickbait(text) {
+    return apiRequest('/api/bunker/clickbait', { method: 'POST', body: { text } });
+  },
+  submitBunkerReport(payload) {
+    return apiRequest('/api/bunker/report', {
+      method: 'POST',
+      customName: payload.reporterName || '',
+      body: payload,
+    });
+  },
+  submitBunkerScore(payload) {
+    return apiRequest('/api/bunker/score', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType, extra = {}) {
     return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType, ...extra } });
