@@ -363,16 +363,16 @@ export function mountHubApp(container, ctx) {
           <div class="grid grid-cols-2 gap-2">
             <button id="comm-channel-btn" type="button"
               class="p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border ${p.community?.channelClaimed ? 'border-emerald-400/35' : 'border-tg-primary/40'} text-left transition active:scale-95">
-              <p class="text-xs font-extrabold text-white">📢 Canal Oficial</p>
+              <p class="text-xs font-extrabold text-white">📢 @f3nixtech</p>
               <p class="text-[10px] ${p.community?.channelClaimed ? 'text-emerald-300' : 'text-amber-300'} font-bold mt-1">
-                ${p.community?.channelClaimed ? '✓ Bono cobrado' : 'Regalo +75 ⚡'}
+                ${p.community?.channelClaimed ? '✓ Canal · Bono cobrado' : 'Canal · Regalo +75 ⚡'}
               </p>
             </button>
             <button id="comm-group-btn" type="button"
               class="p-3 rounded-2xl glass-subtle hover:bg-tg-card-hover border ${p.community?.groupClaimed ? 'border-emerald-400/35' : 'border-tg-accent/40'} text-left transition active:scale-95">
-              <p class="text-xs font-extrabold text-white">💬 Grupo de Chat</p>
+              <p class="text-xs font-extrabold text-white">💬 Grupo Oficial</p>
               <p class="text-[10px] ${p.community?.groupClaimed ? 'text-emerald-300' : 'text-amber-300'} font-bold mt-1">
-                ${p.community?.groupClaimed ? '✓ Bono cobrado' : 'Regalo +75 ⚡'}
+                ${p.community?.groupClaimed ? '✓ Chat · Bono cobrado' : 'Chat · Regalo +75 ⚡'}
               </p>
             </button>
           </div>
@@ -437,8 +437,6 @@ export function mountHubApp(container, ctx) {
         if (!res.alreadyClaimed) {
           soundEngine.play('powerup');
           ctx.showToast(res.message, '🎁');
-        } else if (!url) {
-          ctx.showToast('Agregá COMMUNITY_CHANNEL_URL / GROUP_URL en Cloudflare cuando crees el canal', '📣');
         }
         renderCommunity();
       } catch (err) {

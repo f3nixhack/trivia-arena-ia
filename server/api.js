@@ -377,6 +377,8 @@ async function routeApiRequest(request, env = {}) {
           '🔥 ¡Bienvenido a *F3nix Hub* (8 apps en 1)!\n\n' +
           '🛰️ *Búnker IA* · 📻 *F3nix Radio (Modo Auto)* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?*\n' +
           '🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo Chat*\n\n' +
+          '📢 Canal oficial: @f3nixtech\n' +
+          '💬 Comunidad: @Comunidad_De_Trading_y_Holding\n\n' +
           '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
         parse_mode: 'Markdown',
         reply_markup: launchButton ? { inline_keyboard: [[launchButton]] } : undefined,
@@ -476,8 +478,8 @@ async function routeApiRequest(request, env = {}) {
         labIdeas,
         runnerSkins: Object.values(RUNNER_SKINS),
         community: {
-          channelUrl: (env.COMMUNITY_CHANNEL_URL || '').trim(),
-          groupUrl: (env.COMMUNITY_GROUP_URL || '').trim(),
+          channelUrl: (env.COMMUNITY_CHANNEL_URL || 'https://t.me/f3nixtech').trim(),
+          groupUrl: (env.COMMUNITY_GROUP_URL || 'https://t.me/Comunidad_De_Trading_y_Holding').trim(),
         },
       },
       config: {
