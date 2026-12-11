@@ -1438,7 +1438,7 @@ async function handleWatchRewardedAd(rewardType) {
   soundEngine.play('click');
   triggerHaptic('light');
 
-  const adsgramBlockId = import.meta.env.VITE_ADSGRAM_BLOCK_ID;
+  const adsgramBlockId = state.config.adsgramBlockId || import.meta.env.VITE_ADSGRAM_BLOCK_ID;
 
   try {
     if (adsgramBlockId && window.Adsgram) {

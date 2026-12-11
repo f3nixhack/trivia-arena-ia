@@ -344,6 +344,7 @@ async function routeApiRequest(request, env = {}) {
         storage: store.isSupabase ? 'supabase' : 'memory-dev',
         geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
         starsEnabled: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
+        adsgramBlockId: (env.ADSGRAM_BLOCK_ID || env.VITE_ADSGRAM_BLOCK_ID || '').trim(),
         starsCatalog: Object.values(STARS_CATALOG),
       },
     });
