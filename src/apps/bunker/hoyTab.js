@@ -8,6 +8,7 @@
 import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { escapeHTML } from '../../core/utils.js';
+import { radioEngine } from '../../core/radioEngine.js';
 import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
 import { triggerHaptic, copyToClipboard } from '../../telegram.js';
 
@@ -286,6 +287,9 @@ export function renderHoyTab(stage, bunkerCtx) {
     }
 
     const token = ++audioSessionToken;
+    if (radioEngine.getState().isPlaying) {
+      radioEngine.pause();
+    }
     audioPlaying = true;
     audioIndex = idx;
     updateAudioUi();

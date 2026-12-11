@@ -6,6 +6,7 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
+import { radioEngine } from '../../core/radioEngine.js';
 import { attachDoubleRewardButton } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
@@ -304,7 +305,9 @@ export function mountRunnerApp(container, ctx) {
   function startGame() {
     soundEngine.unlock();
     soundEngine.play('click');
-    soundEngine.startSynthwaveLoop();
+    if (!radioEngine.getState().isPlaying) {
+      soundEngine.startSynthwaveLoop();
+    }
     resetRunState();
     phase = 'playing';
     q('#rr-overlay-ready').classList.add('hidden');
@@ -372,7 +375,9 @@ export function mountRunnerApp(container, ctx) {
       phase = 'playing';
       q('#rr-overlay-over').classList.add('hidden');
       soundEngine.play('powerup');
-      soundEngine.startSynthwaveLoop();
+      if (!radioEngine.getState().isPlaying) {
+        soundEngine.startSynthwaveLoop();
+      }
       lastFrame = performance.now();
       ctx.showToast('¡Revivido! Seguí rompiendo récords', '⚡');
     } catch (err) {

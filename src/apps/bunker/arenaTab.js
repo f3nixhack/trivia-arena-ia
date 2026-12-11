@@ -17,8 +17,8 @@ const ARENA_MODES = [
   { id: 'timeline', icon: '⏳', label: 'Línea' },
 ];
 
-// Casos interactivos del Cazador de Estafas (WhatsApp, Telegram, SMS Banco, Email)
-const HUNTER_CASES = [
+// Banco curado de 12 casos del Cazador de Estafas (rota automáticamente 4 casos distintos por día)
+const HUNTER_BANK = [
   {
     id: 'h1',
     channel: 'WhatsApp',
@@ -79,7 +79,152 @@ const HUNTER_CASES = [
       { id: 'footer', label: 'Cuerpo', text: 'Ingresá a tu Home Banking habitual para revisar tus movimientos.' },
     ],
   },
+  {
+    id: 'h5',
+    channel: 'SMS Tránsito',
+    channelBadge: 'bg-amber-500/20 text-amber-200 border-amber-400/35',
+    sender: 'Multas-Vial',
+    time: '09:18',
+    isLegit: false,
+    correctZone: 'link',
+    explain: 'Las multas oficiales nunca se cobran desde acortadores bit.ly ni amenazan con embargos en 2 horas.',
+    zones: [
+      { id: 'intro', label: 'Notificación', text: 'Infracción por exceso de velocidad registrada hoy. Descuento 50% por 2 horas.' },
+      { id: 'link', label: 'Pago rápido', text: 'Aboná con tarjeta en: https://bit.ly/multa-urgente-ar99' },
+      { id: 'footer', label: 'Aviso', text: 'Evite recargos judiciales.' },
+    ],
+  },
+  {
+    id: 'h6',
+    channel: 'WhatsApp',
+    channelBadge: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35',
+    sender: '+54 9 11 6712-3309 · "Primo Lucas (nuevo cel)"',
+    time: '19:40',
+    isLegit: false,
+    correctZone: 'code',
+    explain: 'Clásica estafa del "cambié de celular": piden transferencia urgente a un CBU ajeno sin atender llamada de voz.',
+    zones: [
+      { id: 'sender', label: 'Contacto', text: 'Número desconocido con foto genérica' },
+      { id: 'intro', label: 'Excusa', text: 'Hola! Se me rompió el celu y este es mi número nuevo. Estoy trabado en el banco.' },
+      { id: 'code', label: 'Transferencia', text: '¿Me prestás $85.000 al alias juan.perez.mp32? Te devuelvo en 1 hora, no me llames.' },
+    ],
+  },
+  {
+    id: 'h7',
+    channel: 'WhatsApp',
+    channelBadge: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35',
+    sender: 'Fútbol 5 · Nico',
+    time: '18:10',
+    isLegit: true,
+    correctZone: 'legit',
+    explain: 'Mensaje legítimo de un contacto conocido coordinando un partido normal sin enlaces raros ni apuros financieros.',
+    zones: [
+      { id: 'sender', label: 'Contacto', text: 'Nico (Grupo Fútbol Jueves)' },
+      { id: 'intro', label: 'Mensaje', text: 'Che reservé cancha 2 para mañana a las 20hs, somos 9 por ahora.' },
+      { id: 'footer', label: 'Cierre', text: 'Si alguien tiene un amigo arquero que avise!' },
+    ],
+  },
+  {
+    id: 'h8',
+    channel: 'Telegram',
+    channelBadge: 'bg-sky-500/20 text-sky-200 border-sky-400/35',
+    sender: '@Telegram_Security_Bot_99',
+    time: '11:02',
+    isLegit: false,
+    correctZone: 'sender',
+    explain: 'Telegram oficial nunca te escribe desde bots con números al final ni amenaza con borrar tu cuenta en 24hs.',
+    zones: [
+      { id: 'sender', label: 'Usuario', text: '@Telegram_Security_Bot_99 (sin tilde oficial)' },
+      { id: 'intro', label: 'Alerta', text: 'Tu cuenta fue reportada por actividad inusual y será eliminada hoy.' },
+      { id: 'footer', label: 'Acción', text: 'Verificá tu identidad iniciando sesión en el portal de soporte.' },
+    ],
+  },
+  {
+    id: 'h9',
+    channel: 'Email Streaming',
+    channelBadge: 'bg-violet-500/20 text-violet-200 border-violet-400/35',
+    sender: 'pagos@netflix-renovar-cuenta.click',
+    time: '21:15',
+    isLegit: false,
+    correctZone: 'link',
+    explain: 'El dominio ".click" no pertenece a Netflix: busca que ingreses los datos de tu tarjeta de crédito.',
+    zones: [
+      { id: 'intro', label: 'Asunto', text: 'No pudimos procesar tu último pago mensual.' },
+      { id: 'link', label: 'Botón', text: 'Actualizá tu tarjeta ahora en https://netflix-renovar-cuenta.click/billing' },
+      { id: 'footer', label: 'Cierre', text: 'Tu cuenta seguirá suspendida hasta confirmar.' },
+    ],
+  },
+  {
+    id: 'h10',
+    channel: 'WhatsApp',
+    channelBadge: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35',
+    sender: '+54 9 351 209-4411 · "Comprador Marketplace"',
+    time: '15:22',
+    isLegit: false,
+    correctZone: 'code',
+    explain: 'Para recibir una transferencia jamás necesitás ir a un cajero ni pasar claves Token ni aprobar solicitudes de débito.',
+    zones: [
+      { id: 'intro', label: 'Oferta', text: 'Te compro la bici ya mismo! Te transferí de más por error desde cuenta empresa.' },
+      { id: 'code', label: 'Pedido trampa', text: 'Para liberar el pago andá al cajero o pasame el código Token de tu Home Banking.' },
+      { id: 'footer', label: 'Presión', text: 'Hacelo rápido que mi contador ya cierra.' },
+    ],
+  },
+  {
+    id: 'h11',
+    channel: 'Email Trabajo',
+    channelBadge: 'bg-violet-500/20 text-violet-200 border-violet-400/35',
+    sender: 'sofia.gomez@empresa-tuya.com',
+    time: '10:05',
+    isLegit: true,
+    correctZone: 'legit',
+    explain: 'Correo laboral normal de una compañera conocida sobre una reunión habitual, sin links externos ni pedidos de claves.',
+    zones: [
+      { id: 'sender', label: 'Remitente', text: 'De: sofia.gomez@empresa-tuya.com' },
+      { id: 'intro', label: 'Asunto', text: 'Minuta de la reunión del martes' },
+      { id: 'footer', label: 'Cuerpo', text: 'Te dejé los comentarios en el documento compartido de siempre. Avisame si podés revisarlo mañana.' },
+    ],
+  },
+  {
+    id: 'h12',
+    channel: 'Instagram DM',
+    channelBadge: 'bg-pink-500/20 text-pink-200 border-pink-400/35',
+    sender: '@sorteo_iphone_oficial_2026',
+    time: '20:50',
+    isLegit: false,
+    correctZone: 'link',
+    explain: 'Los sorteos truchos te piden pagar un "envío mínimo" en dominios .buzz/.xyz para clonar tu tarjeta.',
+    zones: [
+      { id: 'intro', label: 'Premio', text: '🎉 ¡GANASTE un celular último modelo en nuestro sorteo aniversario!' },
+      { id: 'link', label: 'Reclamo', text: 'Solo aboná $2.500 de envío en: https://premios-entrega-ya.buzz/reclamar' },
+      { id: 'footer', label: 'Urgencia', text: 'Tenés 30 minutos o sorteamos otro ganador.' },
+    ],
+  },
 ];
+
+function pickDailyHunterCases(dateKey) {
+  const seedStr = String(dateKey || new Date().toISOString().slice(0, 10));
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const scams = HUNTER_BANK.filter((c) => !c.isLegit);
+  const legits = HUNTER_BANK.filter((c) => c.isLegit);
+
+  const pickedScams = [];
+  const used = new Set();
+  for (let step = 0; step < 3; step += 1) {
+    let idx = ((h >>> (step * 5)) + step * 3) % scams.length;
+    while (used.has(idx)) idx = (idx + 1) % scams.length;
+    used.add(idx);
+    pickedScams.push(scams[idx]);
+  }
+  const legitPick = legits[h % legits.length];
+  const insertAt = h % 4;
+  const combined = [...pickedScams];
+  combined.splice(insertAt, 0, legitPick);
+  return combined;
+}
 
 const KEYBOARD_ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -191,6 +336,7 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
   // MINIJUEGO 1: CAZADOR DE ESTAFAS CONTRARRELOJ (15s POR PANTALLA)
   // ============================================================================
   function mountHunterGame(host) {
+    const todayCases = pickDailyHunterCases(bunkerCtx.state.dateKey);
     let phase = 'intro'; // intro | play | finish
     let idx = 0;
     let timeLeft = 15;
@@ -252,10 +398,10 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
       if (phase === 'finish') {
         host.innerHTML = `
           <div class="glass-card rounded-2xl p-4 space-y-3 border border-teal-400/35 text-center">
-            <p class="text-3xl">${hits === HUNTER_CASES.length ? '🏆' : '🎯'}</p>
+            <p class="text-3xl">${hits === todayCases.length ? '🏆' : '🎯'}</p>
             <div>
               <h3 class="font-display text-lg font-extrabold text-white">${formatNum(score)} puntos</h3>
-              <p class="text-xs text-teal-200 font-bold">Acertaste ${hits}/${HUNTER_CASES.length} casos sospechosos</p>
+              <p class="text-xs text-teal-200 font-bold">Acertaste ${hits}/${todayCases.length} casos sospechosos</p>
               <p id="hunter-coins-note" class="text-[11px] text-amber-300 font-bold mt-1">Guardando puntuación...</p>
             </div>
 
@@ -284,7 +430,7 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
           .submitBunkerScore({
             minigame: 'hunter',
             score,
-            detail: `${hits}/${HUNTER_CASES.length} cazadas`,
+            detail: `${hits}/${todayCases.length} cazadas`,
             playerName: ctx.getPlayerName(),
             chatInstance: ctx.state.tgCtx?.chatInstance,
           })
@@ -324,7 +470,7 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
             appShortName: ctx.state.config.appShortName,
             fallbackQuery: { app: 'bunker', tab: 'arena' },
           });
-          const text = `🎯 Cazador de Estafas (Búnker IA): hice ${formatNum(score)} pts (${hits}/${HUNTER_CASES.length}) detectando trampas en chats. ¿Vos caés o las cazás? 👇`;
+          const text = `🎯 Cazador de Estafas (Búnker IA): hice ${formatNum(score)} pts (${hits}/${todayCases.length}) detectando trampas en chats. ¿Vos caés o las cazás? 👇`;
           await copyToClipboard(`${text}\n${shareUrl}`);
           shareViaTelegram({ shareUrl, text });
         });
@@ -340,7 +486,7 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
       }
 
       // Pantalla de juego activo
-      const item = HUNTER_CASES[idx];
+      const item = todayCases[idx];
       timeLeft = 15;
       answered = false;
 
@@ -348,7 +494,7 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
         <div class="glass-card rounded-2xl p-3.5 space-y-3 border border-white/12">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${item.channelBadge}">
-              ${escapeHTML(item.channel)} · Caso ${idx + 1}/${HUNTER_CASES.length}
+              ${escapeHTML(item.channel)} · Caso ${idx + 1}/${todayCases.length}
             </span>
             <span id="hunter-timer" class="text-xs font-black text-amber-300 tabular-nums px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35">
               ⏱ 15s
@@ -424,14 +570,14 @@ export function renderArenaTab(stage, bunkerCtx, opts = {}) {
             <p class="text-xs font-extrabold">${chosenZone === '__timeout__' ? '⏱ ¡Se acabó el tiempo!' : isCorrect ? `✓ ¡Acertaste! (+${400 + timeLeft * 40} pts)` : '✕ ¡Caíste en la distracción!'}</p>
             <p class="text-[11px] leading-snug">${escapeHTML(item.explain)}</p>
             <button id="hunter-next-btn" type="button" class="w-full py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-extrabold text-white">
-              ${idx + 1 < HUNTER_CASES.length ? 'Siguiente chat →' : 'Ver puntaje final'}
+              ${idx + 1 < todayCases.length ? 'Siguiente chat →' : 'Ver puntaje final'}
             </button>
           </div>
         `;
         fb.querySelector('#hunter-next-btn')?.addEventListener('click', () => {
           soundEngine.play('click');
           idx += 1;
-          if (idx >= HUNTER_CASES.length) phase = 'finish';
+          if (idx >= todayCases.length) phase = 'finish';
           renderHunter();
         });
       }

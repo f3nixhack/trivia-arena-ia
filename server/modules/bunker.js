@@ -21,7 +21,7 @@ function cleanWordleWord(raw) {
     .replace(/[ÚÙÜÛ]/g, 'U')
     .replace(/[^A-ZÑ]/g, '');
   if (normalized.length >= 5 && normalized.length <= 7) return normalized;
-  return 'SATELITE'.slice(0, 6);
+  return 'ORBITA';
 }
 
 export async function generateBunkerDailyBrief({ dateKey, env }) {

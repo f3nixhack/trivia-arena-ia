@@ -374,8 +374,9 @@ async function routeApiRequest(request, env = {}) {
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: msg.chat.id,
         text:
-          '🔥 ¡Bienvenido a *F3nix Hub*!\n\n' +
-          '⚡ *Trivia Arena IA* · 🌆 *Roof Runner* · ⚽ *Quórum Express* · 🛡️ *Escudo Chat*\n\n' +
+          '🔥 ¡Bienvenido a *F3nix Hub* (8 apps en 1)!\n\n' +
+          '🛰️ *Búnker IA* · 📻 *F3nix Radio (Modo Auto)* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?*\n' +
+          '🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo Chat*\n\n' +
           '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
         parse_mode: 'Markdown',
         reply_markup: launchButton ? { inline_keyboard: [[launchButton]] } : undefined,
@@ -1667,6 +1668,8 @@ async function routeApiRequest(request, env = {}) {
       coins: (user.coins ?? 50) + coinsAward,
       xp: (user.xp || 0) + 35,
       radio_bonus_date: todayKey,
+      daily_mission_date: todayKey,
+      daily_mission_runner: true,
     });
     Object.assign(user, updated || {});
 

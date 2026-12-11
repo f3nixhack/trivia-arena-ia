@@ -64,7 +64,7 @@ export function mountHubApp(container, ctx) {
               <span class="text-base">🎯</span>
               <div class="min-w-0">
                 <p class="text-xs font-extrabold text-white leading-tight">Misión Cruzada del Día</p>
-                <p class="text-[10px] text-slate-400">1 Trivia IA + 1 carrera en Roof Runner</p>
+                <p class="text-[10px] text-slate-400">1 juego de Trivia/Búnker/Chamuyo + 1 Runner/Al Mando/Radio</p>
               </div>
             </div>
             ${
@@ -76,12 +76,12 @@ export function mountHubApp(container, ctx) {
             }
           </div>
           <div class="grid grid-cols-2 gap-1.5">
-            <button type="button" data-launch="trivia" class="px-2.5 py-1.5 rounded-xl bg-tg-bg/70 border ${mission.triviaDone ? 'border-emerald-400/40 text-emerald-300' : 'border-white/6 text-slate-300'} text-[11px] font-bold flex items-center justify-between">
-              <span>⚡ Trivia IA</span>
+            <button type="button" data-launch="bunker" class="px-2.5 py-1.5 rounded-xl bg-tg-bg/70 border ${mission.triviaDone ? 'border-emerald-400/40 text-emerald-300' : 'border-white/6 text-slate-300'} text-[11px] font-bold flex items-center justify-between">
+              <span class="truncate">🛰️ Búnker / Trivia</span>
               <span>${mission.triviaDone ? '✓' : 'Ir →'}</span>
             </button>
             <button type="button" data-launch="runner" class="px-2.5 py-1.5 rounded-xl bg-tg-bg/70 border ${mission.runnerDone ? 'border-emerald-400/40 text-emerald-300' : 'border-white/6 text-slate-300'} text-[11px] font-bold flex items-center justify-between">
-              <span>🌆 Roof Runner</span>
+              <span class="truncate">🌆 Runner / Radio</span>
               <span>${mission.runnerDone ? '✓' : 'Ir →'}</span>
             </button>
           </div>
@@ -460,7 +460,7 @@ export function mountHubApp(container, ctx) {
         botUsername: ctx.state.config.botUsername,
         appShortName: ctx.state.config.appShortName,
       });
-      const text = '🔥 Probá F3nix Hub en Telegram: Trivia Arena IA, Roof Runner con fantasmas, Quórum Express y Escudo Chat anti-estafas 👇';
+      const text = '🔥 Probá F3nix Hub en Telegram (8 apps en 1): Búnker IA, F3nix Radio (Modo Auto), Trivia IA, ¿Real o Chamuyo?, Roof Runner, Quórum y Escudo Chat 👇';
       await copyToClipboard(`${text}\n${shareUrl}`);
       shareViaTelegram({ shareUrl, text });
       ctx.showToast('Enlace de F3nix Hub listo para compartir', '🚀');
