@@ -1,5 +1,5 @@
 /**
- * Registro declarativo de las 8 apps de F3nix Hub.
+ * Registro declarativo de las 10 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
@@ -30,6 +30,34 @@ export const HUB_APPS = [
     accentGrad: 'from-rose-500 via-pink-500 to-amber-400',
     themeHex: '#080912',
     tagline: 'Radios en vivo de todo el mundo con Modo Auto (segundo plano, pantalla apagada y controles al volante).',
+  },
+  {
+    id: 'turbo',
+    name: 'Turbo Rush 84',
+    shortName: 'Turbo 84',
+    category: 'game',
+    categoryLabel: 'Arcade · Autopista',
+    icon: '🏎️',
+    badge: '🆕 Neo-Arcade',
+    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/45',
+    cardClass: 'glass-turbo',
+    accentGrad: 'from-red-500 via-orange-500 to-yellow-400',
+    themeHex: '#09060F',
+    tagline: 'Autopista vertical a 360 km/h estilo Road Fighter: combos Finito, Nitro, Nafta, 4 biomas y garaje.',
+  },
+  {
+    id: 'apex',
+    name: 'Apex GP 90',
+    shortName: 'Apex GP',
+    category: 'game',
+    categoryLabel: 'Circuito · Drift',
+    icon: '🏁',
+    badge: '🆕 Fantasmas',
+    badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
+    cardClass: 'glass-apex',
+    accentGrad: 'from-red-600 via-amber-400 to-emerald-400',
+    themeHex: '#060C0B',
+    tagline: '3 vueltas en Circuito Diario con drift real, semáforo F1 y fantasmas en vivo de tus amigos.',
   },
   {
     id: 'trivia',

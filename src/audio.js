@@ -9,6 +9,9 @@ class SoundEngine {
     this.ctx = null;
     this.synthTimer = null;
     this.synthStep = 0;
+    this.engineOsc = null;
+    this.engineGain = null;
+    this.engineFilter = null;
   }
 
   ensureContext() {
@@ -94,8 +97,87 @@ class SoundEngine {
         this.tone(420, 0.015, 0.05, { type: 'square', gain: 0.05, endFreq: 180 });
       } else if (type === 'card') {
         this.tone(320, 0, 0.08, { type: 'sine', gain: 0.06, endFreq: 520 });
+      } else if (type === 'nearmiss') {
+        const boost = 1 + Math.min(streak - 1, 5) * 0.1;
+        this.tone(660 * boost, 0, 0.07, { type: 'triangle', gain: 0.11, endFreq: 1120 * boost });
+        this.tone(990 * boost, 0.05, 0.09, { type: 'sine', gain: 0.09, endFreq: 1380 * boost });
+      } else if (type === 'nitro') {
+        this.tone(180, 0, 0.28, { type: 'sawtooth', gain: 0.09, endFreq: 720 });
+        this.tone(360, 0.04, 0.25, { type: 'triangle', gain: 0.07, endFreq: 980 });
+      } else if (type === 'fuel') {
+        this.tone(523.25, 0, 0.07, { type: 'sine', gain: 0.1 });
+        this.tone(783.99, 0.065, 0.09, { type: 'sine', gain: 0.11 });
+        this.tone(1046.5, 0.13, 0.13, { type: 'sine', gain: 0.11 });
+      } else if (type === 'beep') {
+        this.tone(520, 0, 0.12, { type: 'square', gain: 0.07 });
+      } else if (type === 'go') {
+        this.tone(1046.5, 0, 0.34, { type: 'square', gain: 0.09, endFreq: 1174 });
+      } else if (type === 'lap') {
+        this.tone(659.25, 0, 0.08, { type: 'triangle', gain: 0.12 });
+        this.tone(880, 0.075, 0.1, { type: 'triangle', gain: 0.12 });
+        this.tone(1318.5, 0.15, 0.2, { type: 'triangle', gain: 0.13 });
+      } else if (type === 'drift') {
+        this.tone(240 + Math.random() * 80, 0, 0.08, { type: 'sawtooth', gain: 0.032, endFreq: 160 });
       }
     } catch {}
+  }
+
+  /**
+   * Motor sintetizado continuo que ajusta su frecuencia según las RPM del auto (0..1).
+   */
+  setEngineRpm(rpmRatio = 0.2, active = true) {
+    if (!this.enabled || !active) {
+      this.stopEngineSound();
+      return;
+    }
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const clamped = Math.max(0.05, Math.min(1.3, Number(rpmRatio || 0.2)));
+      const freq = 58 + clamped * 135;
+
+      if (!this.engineOsc) {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(340, ctx.currentTime);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.034, ctx.currentTime + 0.08);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        this.engineOsc = osc;
+        this.engineFilter = filter;
+        this.engineGain = gain;
+      } else {
+        this.engineOsc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.045);
+        this.engineFilter.frequency.setTargetAtTime(240 + clamped * 520, ctx.currentTime, 0.05);
+      }
+    } catch {}
+  }
+
+  stopEngineSound() {
+    try {
+      if (this.engineGain && this.ctx) {
+        this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+      }
+      if (this.engineOsc) {
+        const osc = this.engineOsc;
+        setTimeout(() => {
+          try {
+            osc.stop();
+            osc.disconnect();
+          } catch {}
+        }, 90);
+      }
+    } catch {}
+    this.engineOsc = null;
+    this.engineFilter = null;
+    this.engineGain = null;
   }
 
   /**
@@ -128,6 +210,7 @@ class SoundEngine {
     this.enabled = !this.enabled;
     if (!this.enabled) {
       this.stopSynthwaveLoop();
+      this.stopEngineSound();
     } else {
       this.unlock();
       this.play('click');

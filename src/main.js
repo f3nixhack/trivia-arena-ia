@@ -204,7 +204,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'bunker', 'radio', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'bunker', 'radio', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -214,6 +214,7 @@ async function openApp(appId, param = null) {
     } catch {}
   }
   soundEngine.stopSynthwaveLoop();
+  soundEngine.stopEngineSound();
   appState.activeInstance = null;
   appState.currentAppId = valid;
   updateHeaderUI();
@@ -236,6 +237,12 @@ async function openApp(appId, param = null) {
     } else if (valid === 'radio') {
       const mod = await import('./apps/radio/index.js');
       appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
+    } else if (valid === 'turbo') {
+      const mod = await import('./apps/turbo/index.js');
+      appState.activeInstance = mod.mountTurboApp(viewport, sharedCtx);
+    } else if (valid === 'apex') {
+      const mod = await import('./apps/apex/index.js');
+      appState.activeInstance = mod.mountApexApp(viewport, sharedCtx);
     } else if (valid === 'trivia') {
       const mod = await import('./apps/trivia/index.js');
       appState.activeInstance = mod.mountTriviaApp(viewport, sharedCtx, { initialRoomCode: param });

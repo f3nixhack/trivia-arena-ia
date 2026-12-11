@@ -204,6 +204,36 @@ export const api = {
     return apiRequest('/api/radio/listen-bonus', { method: 'POST', body: {} });
   },
 
+  // Turbo Rush 84
+  getTurboToday() {
+    return apiRequest('/api/turbo/today', { method: 'GET' });
+  },
+  submitTurboRun(payload) {
+    return apiRequest('/api/turbo/run', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+  selectTurboCar(carId) {
+    return apiRequest('/api/turbo/car', { method: 'POST', body: { carId } });
+  },
+
+  // Apex GP 90
+  getApexToday() {
+    return apiRequest('/api/apex/today', { method: 'GET' });
+  },
+  submitApexRun(payload) {
+    return apiRequest('/api/apex/run', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+  selectApexCar(carId) {
+    return apiRequest('/api/apex/car', { method: 'POST', body: { carId } });
+  },
+
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType, extra = {}) {
     return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType, ...extra } });

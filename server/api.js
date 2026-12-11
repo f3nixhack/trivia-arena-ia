@@ -29,6 +29,8 @@ import {
   getTodayDateKey,
   MAX_DAILY_ADS,
   RUNNER_SKINS,
+  TURBO_CARS,
+  APEX_CARS,
 } from './store.js';
 
 export const STARS_CATALOG = {
@@ -53,7 +55,7 @@ export const STARS_CATALOG = {
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA, Sin Humo, Escudo y Radio Favoritas ilimitadas, cero anuncios y skins en las 8 apps.',
+    description: 'Trivias IA, Sin Humo, Escudo, Radio Favoritas y garajes de autos PRO sin anuncios en las 10 apps.',
     stars: 120,
   },
 };
@@ -278,7 +280,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['bunker', 'radio', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
+      apps: ['bunker', 'radio', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -374,9 +376,9 @@ async function routeApiRequest(request, env = {}) {
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: msg.chat.id,
         text:
-          '🔥 ¡Bienvenido a *F3nix Hub* (8 apps en 1)!\n\n' +
-          '🛰️ *Búnker IA* · 📻 *F3nix Radio (Modo Auto)* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?*\n' +
-          '🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo Chat*\n\n' +
+          '🔥 ¡Bienvenido a *F3nix Hub* (10 apps en 1)!\n\n' +
+          '🛰️ *Búnker IA* · 📻 *F3nix Radio* · 🏎️ *Turbo Rush 84* · 🏁 *Apex GP 90*\n' +
+          '⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?* · 🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo*\n\n' +
           '📢 Canal oficial: @f3nixtech\n' +
           '💬 Comunidad: @Comunidad_De_Trading_y_Holding\n\n' +
           '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
@@ -1680,6 +1682,225 @@ async function routeApiRequest(request, env = {}) {
       alreadyClaimed: false,
       coinsAward,
       message: '+40 ⚡ F3nix Coins y +35 XP por escuchar F3nix Radio hoy',
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 8E. TURBO RUSH 84 — AUTOPISTA NEO-ARCADE & GARAJE
+  // ============================================================================
+  if (method === 'GET' && path === '/api/turbo/today') {
+    const dayKey = getTodayDateKey();
+    const leaderboard = await store.getTurboLeaderboard(dayKey, 15);
+    const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
+    return json({
+      ok: true,
+      dayKey,
+      leaderboard,
+      myBest,
+      cars: Object.values(TURBO_CARS),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/turbo/run') {
+    const body = await readJsonBody(request);
+    const dayKey = getTodayDateKey();
+    const score = Math.max(0, Math.min(250000, Math.round(Number(body.score || 0))));
+    const distance = Math.max(0, Math.min(50000, Math.round(Number(body.distance || 0))));
+    const nearMisses = Math.max(0, Math.min(500, Math.round(Number(body.nearMisses || 0))));
+    const carId = TURBO_CARS[body.carId] ? body.carId : (user.turbo_car || 'gt84');
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Piloto';
+    const profile = formatPublicProfile(user);
+
+    const saved = await store.saveTurboRun({
+      day_key: dayKey,
+      user_id: user.telegram_id,
+      player_name: playerName,
+      avatar_initial: safeInitial(playerName, 'P'),
+      score,
+      distance,
+      near_misses: nearMisses,
+      car_id: carId,
+      chat_instance: body.chatInstance || auth.chatInstance || null,
+      is_pro: profile.isPro,
+      created_at: new Date().toISOString(),
+    });
+
+    const coinsAward = score > 0 ? Math.max(12, Math.min(85, Math.round(score / 180) + nearMisses * 2)) : 0;
+    const xpAward = Math.max(15, Math.min(180, Math.round(score / 120)));
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + coinsAward,
+      xp: (user.xp || 0) + xpAward,
+      first_name: playerName,
+      daily_mission_date: dayKey,
+      daily_mission_runner: true,
+    });
+    Object.assign(user, updated || {});
+
+    const leaderboard = await store.getTurboLeaderboard(dayKey, 15);
+    return json({
+      ok: true,
+      isRecord: saved.isRecord,
+      coinsAward,
+      leaderboard,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/turbo/car') {
+    const body = await readJsonBody(request);
+    const car = TURBO_CARS[body.carId];
+    if (!car) return json({ ok: false, error: 'Auto no encontrado.' }, 404);
+    const profile = formatPublicProfile(user);
+    const unlocked = new Set(profile.turboUnlocked || ['gt84']);
+    const alreadyOwned = unlocked.has(car.id) || car.priceCoins === 0 || (profile.isPro && car.proFree);
+
+    let nextCoins = user.coins ?? 50;
+    if (!alreadyOwned) {
+      if (nextCoins < car.priceCoins) {
+        return json({ ok: false, error: `Necesitás ${car.priceCoins} ⚡ F3nix Coins (o F3nix PRO).` }, 400);
+      }
+      nextCoins -= car.priceCoins;
+    }
+    unlocked.add(car.id);
+
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: nextCoins,
+      turbo_car: car.id,
+      turbo_unlocked: [...unlocked],
+    });
+    Object.assign(user, updated || {});
+
+    return json({
+      ok: true,
+      message: alreadyOwned ? `${car.name} equipado` : `¡${car.name} desbloqueado y equipado!`,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 8F. APEX GP 90 — CIRCUITO DIARIO, DRIFT & FANTASMAS
+  // ============================================================================
+  if (method === 'GET' && path === '/api/apex/today') {
+    const dayKey = getTodayDateKey();
+    const leaderboard = await store.getApexLeaderboard(dayKey, 15);
+    const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
+    const ghosts = leaderboard
+      .filter((r) => Array.isArray(r.ghost_frames) && r.ghost_frames.length >= 6)
+      .slice(0, 3)
+      .map((r) => ({
+        userId: r.user_id,
+        name: r.player_name,
+        carId: r.car_id,
+        bestTimeMs: r.best_time_ms,
+        frames: r.ghost_frames,
+      }));
+
+    return json({
+      ok: true,
+      dayKey,
+      leaderboard: leaderboard.map(({ ghost_frames, ...rest }) => rest),
+      ghosts,
+      myBest: myBest ? { bestTimeMs: myBest.best_time_ms, bestLapMs: myBest.best_lap_ms } : null,
+      cars: Object.values(APEX_CARS),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/apex/run') {
+    const body = await readJsonBody(request);
+    const dayKey = getTodayDateKey();
+    const bestTimeMs = Math.max(12000, Math.min(600000, Math.round(Number(body.totalTimeMs || 0))));
+    const bestLapMs = Math.max(4000, Math.min(bestTimeMs, Math.round(Number(body.bestLapMs || bestTimeMs / 3))));
+    const carId = APEX_CARS[body.carId] ? body.carId : (user.apex_car || 'red90');
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Piloto';
+    const profile = formatPublicProfile(user);
+
+    const rawFrames = Array.isArray(body.ghostFrames) ? body.ghostFrames.slice(0, 220) : [];
+    const ghostFrames = rawFrames
+      .filter((f) => Array.isArray(f) && f.length >= 4)
+      .map((f) => [
+        Math.max(0, Math.round(Number(f[0]) || 0)),
+        Math.round((Number(f[1]) || 0) * 10) / 10,
+        Math.round((Number(f[2]) || 0) * 10) / 10,
+        Math.round((Number(f[3]) || 0) * 100) / 100,
+      ]);
+
+    const saved = await store.saveApexRun({
+      day_key: dayKey,
+      user_id: user.telegram_id,
+      player_name: playerName,
+      avatar_initial: safeInitial(playerName, 'P'),
+      best_time_ms: bestTimeMs,
+      best_lap_ms: bestLapMs,
+      car_id: carId,
+      ghost_frames: ghostFrames,
+      chat_instance: body.chatInstance || auth.chatInstance || null,
+      is_pro: profile.isPro,
+      created_at: new Date().toISOString(),
+    });
+
+    const coinsAward = saved.isRecord ? 55 : 25;
+    const xpAward = saved.isRecord ? 75 : 35;
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + coinsAward,
+      xp: (user.xp || 0) + xpAward,
+      first_name: playerName,
+      daily_mission_date: dayKey,
+      daily_mission_runner: true,
+    });
+    Object.assign(user, updated || {});
+
+    const fullBoard = await store.getApexLeaderboard(dayKey, 15);
+    const ghosts = fullBoard
+      .filter((r) => Array.isArray(r.ghost_frames) && r.ghost_frames.length >= 6)
+      .slice(0, 3)
+      .map((r) => ({
+        userId: r.user_id,
+        name: r.player_name,
+        carId: r.car_id,
+        bestTimeMs: r.best_time_ms,
+        frames: r.ghost_frames,
+      }));
+
+    return json({
+      ok: true,
+      isRecord: saved.isRecord,
+      coinsAward,
+      leaderboard: fullBoard.map(({ ghost_frames, ...rest }) => rest),
+      ghosts,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/apex/car') {
+    const body = await readJsonBody(request);
+    const car = APEX_CARS[body.carId];
+    if (!car) return json({ ok: false, error: 'Escudería no encontrada.' }, 404);
+    const profile = formatPublicProfile(user);
+    const unlocked = new Set(profile.apexUnlocked || ['red90']);
+    const alreadyOwned = unlocked.has(car.id) || car.priceCoins === 0 || (profile.isPro && car.proFree);
+
+    let nextCoins = user.coins ?? 50;
+    if (!alreadyOwned) {
+      if (nextCoins < car.priceCoins) {
+        return json({ ok: false, error: `Necesitás ${car.priceCoins} ⚡ F3nix Coins (o F3nix PRO).` }, 400);
+      }
+      nextCoins -= car.priceCoins;
+    }
+    unlocked.add(car.id);
+
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: nextCoins,
+      apex_car: car.id,
+      apex_unlocked: [...unlocked],
+    });
+    Object.assign(user, updated || {});
+
+    return json({
+      ok: true,
+      message: alreadyOwned ? `${car.name} equipada` : `¡${car.name} desbloqueada y equipada!`,
       profile: formatPublicProfile(user),
     });
   }

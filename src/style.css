@@ -94,6 +94,22 @@ body[data-app="radio"].arena-backdrop {
     radial-gradient(520px circle at 50% 105%, rgba(56, 189, 248, 0.11), transparent 60%);
 }
 
+body[data-app="turbo"].arena-backdrop {
+  background-color: #09060F;
+  background-image:
+    radial-gradient(600px circle at 20% -5%, rgba(239, 68, 68, 0.22), transparent 56%),
+    radial-gradient(560px circle at 85% 20%, rgba(249, 115, 22, 0.18), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(168, 85, 247, 0.14), transparent 60%);
+}
+
+body[data-app="apex"].arena-backdrop {
+  background-color: #060C0B;
+  background-image:
+    radial-gradient(600px circle at 15% -5%, rgba(220, 38, 38, 0.2), transparent 56%),
+    radial-gradient(560px circle at 88% 20%, rgba(16, 185, 129, 0.16), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(250, 204, 21, 0.11), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -205,6 +221,22 @@ body[data-app="radio"].arena-backdrop {
     0 12px 28px -12px rgba(244, 63, 94, 0.34);
 }
 
+.glass-turbo {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(16, 11, 24, 0.94) 54%, rgba(249, 115, 22, 0.2) 100%);
+  border: 1px solid rgba(251, 146, 60, 0.44);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 12px 28px -12px rgba(239, 68, 68, 0.36);
+}
+
+.glass-apex {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.2) 0%, rgba(11, 20, 18, 0.94) 54%, rgba(250, 204, 21, 0.18) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 12px 28px -12px rgba(220, 38, 38, 0.32);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -260,12 +292,32 @@ body[data-app="radio"].arena-backdrop {
     0 10px 26px -6px rgba(244, 63, 94, 0.46);
 }
 
+.btn-hero-turbo {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #DC2626 0%, #F97316 52%, #FACC15 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 10px 26px -6px rgba(249, 115, 22, 0.48);
+}
+
+.btn-hero-apex {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #B91C1C 0%, #EF4444 48%, #F59E0B 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    0 10px 26px -6px rgba(220, 38, 38, 0.46);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
 .btn-hero-shield::after,
 .btn-hero-bunker::after,
-.btn-hero-radio::after {
+.btn-hero-radio::after,
+.btn-hero-turbo::after,
+.btn-hero-apex::after {
   content: "";
   position: absolute;
   inset: 0;

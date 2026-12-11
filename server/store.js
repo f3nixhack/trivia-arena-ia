@@ -40,6 +40,167 @@ export const RUNNER_SKINS = {
   gold: { id: 'gold', name: 'Fénix Dorado', priceCoins: 450, proOnly: false, primary: '#FBBF24', glow: '#F59E0B' },
 };
 
+export const TURBO_CARS = {
+  gt84: {
+    id: 'gt84',
+    name: 'GT Clásico 84',
+    tag: 'Equilibrado',
+    priceCoins: 0,
+    proFree: true,
+    body: '#EF4444',
+    accent: '#FCA5A5',
+    stripe: '#FFFFFF',
+    style: 'gt',
+    topSpeed: 320,
+    handling: 1.0,
+    nitroCharge: 1.0,
+    fuelRate: 1.0,
+  },
+  f1_88: {
+    id: 'f1_88',
+    name: 'F1 Turbo 88',
+    tag: 'Manejo Pro',
+    priceCoins: 150,
+    proFree: true,
+    body: '#F8FAFC',
+    accent: '#EF4444',
+    stripe: '#DC2626',
+    style: 'f1',
+    topSpeed: 335,
+    handling: 1.22,
+    nitroCharge: 1.05,
+    fuelRate: 0.98,
+  },
+  interceptor: {
+    id: 'interceptor',
+    name: 'Interceptor',
+    tag: 'Balizas + Vel.',
+    priceCoins: 250,
+    proFree: true,
+    body: '#1E293B',
+    accent: '#F8FAFC',
+    stripe: '#38BDF8',
+    style: 'police',
+    topSpeed: 345,
+    handling: 1.08,
+    nitroCharge: 1.1,
+    fuelRate: 0.96,
+  },
+  cyber: {
+    id: 'cyber',
+    name: 'Cyber Drift',
+    tag: '+25% Nitro',
+    priceCoins: 350,
+    proFree: true,
+    body: '#D946EF',
+    accent: '#22D3EE',
+    stripe: '#67E8F9',
+    style: 'gt',
+    topSpeed: 342,
+    handling: 1.16,
+    nitroCharge: 1.28,
+    fuelRate: 0.95,
+  },
+  gold_gt: {
+    id: 'gold_gt',
+    name: 'Dorado Apex',
+    tag: '+15% Tanque',
+    priceCoins: 500,
+    proFree: true,
+    body: '#F59E0B',
+    accent: '#FEF08A',
+    stripe: '#1E293B',
+    style: 'gt',
+    topSpeed: 352,
+    handling: 1.14,
+    nitroCharge: 1.18,
+    fuelRate: 0.85,
+  },
+  fenix_pro: {
+    id: 'fenix_pro',
+    name: 'Hyper Fénix',
+    tag: 'PRO · 365 km/h',
+    priceCoins: 900,
+    proFree: true,
+    body: '#0EA5E9',
+    accent: '#F97316',
+    stripe: '#FDE047',
+    style: 'hyper',
+    topSpeed: 365,
+    handling: 1.25,
+    nitroCharge: 1.3,
+    fuelRate: 0.82,
+  },
+};
+
+export const APEX_CARS = {
+  red90: {
+    id: 'red90',
+    name: 'Scuderia 90',
+    tag: 'Clásico',
+    priceCoins: 0,
+    proFree: true,
+    body: '#DC2626',
+    wing: '#111827',
+    accent: '#FACC15',
+    topSpeed: 1.0,
+    grip: 1.0,
+    driftBoost: 1.0,
+  },
+  senna: {
+    id: 'senna',
+    name: 'MP4 Turbo',
+    tag: '+Agilidad',
+    priceCoins: 150,
+    proFree: true,
+    body: '#F8FAFC',
+    wing: '#EF4444',
+    accent: '#EF4444',
+    topSpeed: 1.02,
+    grip: 1.08,
+    driftBoost: 1.05,
+  },
+  williams: {
+    id: 'williams',
+    name: 'Blue Aero 92',
+    tag: '+Velocidad',
+    priceCoins: 250,
+    proFree: true,
+    body: '#2563EB',
+    wing: '#FACC15',
+    accent: '#FFFFFF',
+    topSpeed: 1.05,
+    grip: 1.04,
+    driftBoost: 1.06,
+  },
+  lotus: {
+    id: 'lotus',
+    name: 'Black Gold 86',
+    tag: '+Drift Boost',
+    priceCoins: 400,
+    proFree: true,
+    body: '#111827',
+    wing: '#F59E0B',
+    accent: '#FBBF24',
+    topSpeed: 1.04,
+    grip: 1.07,
+    driftBoost: 1.14,
+  },
+  fenix_f1: {
+    id: 'fenix_f1',
+    name: 'F3nix Hyper GP',
+    tag: 'PRO · Tope',
+    priceCoins: 800,
+    proFree: true,
+    body: '#06B6D4',
+    wing: '#F97316',
+    accent: '#FDE047',
+    topSpeed: 1.07,
+    grip: 1.1,
+    driftBoost: 1.18,
+  },
+};
+
 export function getTodayDateKey() {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
@@ -93,6 +254,8 @@ function getMemoryStore() {
   if (!m.bunkerReports) m.bunkerReports = [];
   if (!m.bunkerScores) m.bunkerScores = [];
   if (!m.radioFavorites) m.radioFavorites = [];
+  if (!m.turboRuns) m.turboRuns = [];
+  if (!m.apexRuns) m.apexRuns = [];
   return m;
 }
 
@@ -175,6 +338,10 @@ export function formatPublicProfile(user) {
     },
     radioFavLimit: isPro ? 999 : (user.radio_fav_limit || 5),
     radioBonusClaimedToday: user.radio_bonus_date === today,
+    turboCar: user.turbo_car || 'gt84',
+    turboUnlocked: Array.isArray(user.turbo_unlocked) ? user.turbo_unlocked : ['gt84'],
+    apexCar: user.apex_car || 'red90',
+    apexUnlocked: Array.isArray(user.apex_unlocked) ? user.apex_unlocked : ['red90'],
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }
@@ -1156,6 +1323,98 @@ export function createStore(env) {
     return { added: true, limitReached: false, favorites: await getRadioFavorites(userId) };
   }
 
+  // ---- TURBO RUSH 84 ----
+  async function getTurboLeaderboard(dayKey, limit = 15) {
+    if (!useSupabase) {
+      return getMemoryStore()
+        .turboRuns.filter((r) => r.day_key === dayKey)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+    }
+    return (
+      (await sbFetch(
+        env,
+        `turbo_runs?day_key=eq.${encodeURIComponent(dayKey)}&select=*&order=score.desc&limit=${limit}`
+      )) || []
+    );
+  }
+
+  async function saveTurboRun(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.turboRuns.findIndex(
+        (r) => r.day_key === record.day_key && r.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        const isRecord = record.score > mem.turboRuns[idx].score;
+        if (isRecord) mem.turboRuns[idx] = { ...mem.turboRuns[idx], ...record };
+        return { isRecord, row: mem.turboRuns[idx] };
+      }
+      mem.turboRuns.push(record);
+      return { isRecord: true, row: record };
+    }
+    const existing = await sbFetch(
+      env,
+      `turbo_runs?day_key=eq.${encodeURIComponent(record.day_key)}&user_id=eq.${encodeURIComponent(record.user_id)}&select=score&limit=1`
+    );
+    const prevScore = existing?.[0]?.score || 0;
+    if (existing?.length && prevScore >= record.score) {
+      return { isRecord: false, row: existing[0] };
+    }
+    const rows = await sbFetch(env, 'turbo_runs?on_conflict=day_key,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return { isRecord: true, row: rows?.[0] || record };
+  }
+
+  // ---- APEX GP 90 (TIEMPOS Y FANTASMAS EN CIRCUITO) ----
+  async function getApexLeaderboard(dayKey, limit = 15) {
+    if (!useSupabase) {
+      return getMemoryStore()
+        .apexRuns.filter((r) => r.day_key === dayKey)
+        .sort((a, b) => a.best_time_ms - b.best_time_ms)
+        .slice(0, limit);
+    }
+    return (
+      (await sbFetch(
+        env,
+        `apex_runs?day_key=eq.${encodeURIComponent(dayKey)}&select=*&order=best_time_ms.asc&limit=${limit}`
+      )) || []
+    );
+  }
+
+  async function saveApexRun(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.apexRuns.findIndex(
+        (r) => r.day_key === record.day_key && r.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        const isRecord = record.best_time_ms < mem.apexRuns[idx].best_time_ms;
+        if (isRecord) mem.apexRuns[idx] = { ...mem.apexRuns[idx], ...record };
+        return { isRecord, row: mem.apexRuns[idx] };
+      }
+      mem.apexRuns.push(record);
+      return { isRecord: true, row: record };
+    }
+    const existing = await sbFetch(
+      env,
+      `apex_runs?day_key=eq.${encodeURIComponent(record.day_key)}&user_id=eq.${encodeURIComponent(record.user_id)}&select=best_time_ms&limit=1`
+    );
+    const prevMs = existing?.[0]?.best_time_ms || Number.MAX_SAFE_INTEGER;
+    if (existing?.length && prevMs <= record.best_time_ms) {
+      return { isRecord: false, row: existing[0] };
+    }
+    const rows = await sbFetch(env, 'apex_runs?on_conflict=day_key,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return { isRecord: true, row: rows?.[0] || record };
+  }
+
   // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
@@ -1213,6 +1472,10 @@ export function createStore(env) {
     getBunkerLeaderboard,
     getRadioFavorites,
     toggleRadioFavorite,
+    getTurboLeaderboard,
+    saveTurboRun,
+    getApexLeaderboard,
+    saveApexRun,
     recordStarsPayment,
   };
 }

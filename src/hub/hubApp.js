@@ -47,7 +47,7 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                8 apps ligeras: noticias con audio, radio mundial, ciberseguridad y juegos.
+                10 apps ligeras: arcade de carreras, noticias con audio, radio mundial y herramientas IA.
               </p>
             </div>
             <button type="button" data-launch="bunker"
@@ -110,7 +110,7 @@ export function mountHubApp(container, ctx) {
         <!-- Filtros rápidos en grilla limpia (sin scroll) -->
         <div class="grid grid-cols-4 gap-1.5">
           ${[
-            { id: 'all', label: 'Todas (8)' },
+            { id: 'all', label: 'Todas (10)' },
             { id: 'news', label: '🗞️ Diario' },
             { id: 'game', label: '🎮 Juegos' },
             { id: 'utility', label: '🛠️ Útiles' },
@@ -458,7 +458,7 @@ export function mountHubApp(container, ctx) {
         botUsername: ctx.state.config.botUsername,
         appShortName: ctx.state.config.appShortName,
       });
-      const text = '🔥 Probá F3nix Hub en Telegram (8 apps en 1): Búnker IA, F3nix Radio (Modo Auto), Trivia IA, ¿Real o Chamuyo?, Roof Runner, Quórum y Escudo Chat 👇';
+      const text = '🔥 Probá F3nix Hub en Telegram (10 apps en 1): Búnker IA, F3nix Radio (Modo Auto), Turbo Rush 84, Apex GP 90, Trivia IA, ¿Real o Chamuyo?, Roof Runner, Quórum y Escudo Chat 👇';
       await copyToClipboard(`${text}\n${shareUrl}`);
       shareViaTelegram({ shareUrl, text });
       ctx.showToast('Enlace de F3nix Hub listo para compartir', '🚀');
