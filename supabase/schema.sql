@@ -92,3 +92,10 @@ ALTER TABLE public.rooms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.room_scores ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.topic_cache ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stars_payments ENABLE ROW LEVEL SECURITY;
+
+-- Permisos explícitos para service_role (requerido en Supabase Postgres 15/17+)
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;

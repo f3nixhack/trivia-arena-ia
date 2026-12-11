@@ -163,6 +163,21 @@ async function callTelegramBotApi(botToken, method, body) {
 }
 
 export async function handleApiRequest(request, env = {}) {
+  try {
+    return await routeApiRequest(request, env);
+  } catch (err) {
+    console.error('[Trivia Arena API Error]', err);
+    return json(
+      {
+        ok: false,
+        error: 'Ocurrió un error temporal en el servidor. Intentá de nuevo en unos segundos.',
+      },
+      500
+    );
+  }
+}
+
+async function routeApiRequest(request, env = {}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = request.method.toUpperCase();
