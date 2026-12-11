@@ -81,8 +81,37 @@
       </div>
     </div>
 
-    <!-- CONTENEDOR DINÁMICO DE LA APP ACTIVA (Hub / Trivia / Runner / Quórum / Escudo) -->
+    <!-- CONTENEDOR DINÁMICO DE LA APP ACTIVA (Hub / Búnker / Radio / Trivia / Runner / Quórum / Escudo) -->
     <main id="app-viewport" class="flex-1 flex flex-col justify-between pb-2"></main>
+
+    <!-- MINI-REPRODUCTOR FLOTANTE DE F3NIX RADIO (sigue sonando al cambiar de app en el Hub) -->
+    <div id="global-radio-bar" class="hidden sticky bottom-[80px] z-30 mt-2 glass-radio rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-xl">
+      <button id="grb-open-btn" type="button" class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+        <div id="grb-eq" class="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-end justify-center gap-[2px] pb-2 shrink-0">
+          <span class="eq-bar w-[3px] h-2 bg-rose-400 rounded-full"></span>
+          <span class="eq-bar w-[3px] h-3.5 bg-amber-300 rounded-full"></span>
+          <span class="eq-bar w-[3px] h-2.5 bg-sky-300 rounded-full"></span>
+        </div>
+        <div class="min-w-0">
+          <p id="grb-name" class="text-xs font-extrabold text-white truncate">F3nix Radio</p>
+          <p id="grb-sub" class="text-[10px] text-rose-200/80 truncate">En vivo</p>
+        </div>
+      </button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="grb-play-btn" type="button" aria-label="Play o Pausa"
+          class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black flex items-center justify-center active:scale-90 transition">
+          ⏸
+        </button>
+        <button id="grb-next-btn" type="button" aria-label="Siguiente radio"
+          class="w-8 h-8 rounded-xl glass-subtle text-slate-200 text-xs font-black flex items-center justify-center active:scale-90 transition">
+          ⏭
+        </button>
+        <button id="grb-close-btn" type="button" aria-label="Apagar radio"
+          class="w-7 h-8 rounded-xl text-slate-400 hover:text-white text-xs font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+    </div>
 
     <!-- BARRA INFERIOR FIJA DEL HUB (solo visible en la Tienda) -->
     <nav id="hub-bottom-nav" class="sticky bottom-2 z-30 mt-3 glass-card rounded-2xl p-1.5 grid grid-cols-3 gap-1 shrink-0">
@@ -151,7 +180,7 @@
             <h3 class="font-display text-base font-extrabold text-white flex items-center gap-1.5">
               ⭐ Tienda F3nix & Extras
             </h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">Un solo Pase PRO desbloquea beneficios en las 4 apps</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Un solo Pase PRO desbloquea beneficios en las 8 apps</p>
           </div>
           <button id="close-shop-btn" type="button"
             class="w-8 h-8 rounded-xl glass-subtle text-slate-400 hover:text-white font-bold flex items-center justify-center">

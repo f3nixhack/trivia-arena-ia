@@ -18,6 +18,11 @@ import {
   normalizeScamPattern,
 } from './modules/bunker.js';
 import {
+  searchRadioStations,
+  getRadioStationByUuid,
+  listRadioCountries,
+} from './modules/radio.js';
+import {
   createStore,
   formatPublicProfile,
   generateRoomCode,
@@ -48,7 +53,7 @@ export const STARS_CATALOG = {
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA, Sin Humo y Escudo ilimitados, cero anuncios, todas las skins y badge dorado en las 7 apps.',
+    description: 'Trivias IA, Sin Humo, Escudo y Radio Favoritas ilimitadas, cero anuncios y skins en las 8 apps.',
     stars: 120,
   },
 };
@@ -273,7 +278,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['bunker', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
+      apps: ['bunker', 'radio', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -400,6 +405,28 @@ async function routeApiRequest(request, env = {}) {
     }
 
     return json({ ok: true });
+  }
+
+  // 2B. Rutas públicas de F3nix Radio (permiten usar el Modo Auto PWA en Chrome/Safari sin initData de Telegram)
+  if (method === 'GET' && path === '/api/radio/countries') {
+    const info = await listRadioCountries();
+    return json({ ok: true, ...info });
+  }
+
+  if (method === 'GET' && path === '/api/radio/stations') {
+    const country = url.searchParams.get('country') || 'AR';
+    const tag = url.searchParams.get('tag') || '';
+    const q = url.searchParams.get('q') || '';
+    const limit = Number(url.searchParams.get('limit') || 28);
+    const res = await searchRadioStations({ country, tag, q, limit });
+    return json({ ok: true, ...res });
+  }
+
+  const radioStationMatch = path.match(/^\/api\/radio\/station\/([^/]+)$/);
+  if (method === 'GET' && radioStationMatch) {
+    const station = await getRadioStationByUuid(decodeURIComponent(radioStationMatch[1]));
+    if (!station) return json({ ok: false, error: 'Emisora no encontrada.' }, 404);
+    return json({ ok: true, station });
   }
 
   // Autenticación obligatoria a partir de acá
@@ -1581,6 +1608,78 @@ async function routeApiRequest(request, env = {}) {
   }
 
   // ============================================================================
+  // 8D. F3NIX RADIO — FAVORITAS SINCRONIZADAS Y BONO DE ESCUCHA
+  // ============================================================================
+  if (method === 'GET' && path === '/api/radio/favorites') {
+    const favorites = await store.getRadioFavorites(user.telegram_id);
+    return json({
+      ok: true,
+      favorites,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/radio/favorites/toggle') {
+    const body = await readJsonBody(request);
+    const station = body.station || {};
+    if (!station.uuid || !station.streamUrl || !/^https:\/\//i.test(String(station.streamUrl))) {
+      return json({ ok: false, error: 'Emisora inválida.' }, 400);
+    }
+
+    const profile = formatPublicProfile(user);
+    const maxAllowed = profile.isPro ? 999 : profile.radioFavLimit;
+    const res = await store.toggleRadioFavorite(user.telegram_id, station, maxAllowed);
+
+    if (res.limitReached) {
+      return json(
+        {
+          ok: false,
+          code: 'RADIO_FAV_LIMIT',
+          error: `Alcanzaste tu límite de ${maxAllowed} favoritas. Mirá 1 anuncio (+5 espacios) o activá F3nix PRO.`,
+          favorites: res.favorites,
+          profile,
+        },
+        429
+      );
+    }
+
+    return json({
+      ok: true,
+      added: res.added,
+      favorites: res.favorites,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/radio/listen-bonus') {
+    const todayKey = getTodayDateKey();
+    if (user.radio_bonus_date === todayKey) {
+      return json({
+        ok: true,
+        alreadyClaimed: true,
+        coinsAward: 0,
+        profile: formatPublicProfile(user),
+      });
+    }
+
+    const coinsAward = 40;
+    const updated = await store.updateUser(user.telegram_id, {
+      coins: (user.coins ?? 50) + coinsAward,
+      xp: (user.xp || 0) + 35,
+      radio_bonus_date: todayKey,
+    });
+    Object.assign(user, updated || {});
+
+    return json({
+      ok: true,
+      alreadyClaimed: false,
+      coinsAward,
+      message: '+40 ⚡ F3nix Coins y +35 XP por escuchar F3nix Radio hoy',
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
   // 9. COMODINES, ANUNCIOS RECOMPENSADOS (ADSGRAM) Y TELEGRAM STARS
   // ============================================================================
   if (method === 'POST' && path === '/api/powerups/use') {
@@ -1638,6 +1737,9 @@ async function routeApiRequest(request, env = {}) {
     } else if (rewardType === 'revive') {
       patch.xp = (user.xp || 0) + 15;
       message = '¡Rescate activado! Seguí jugando';
+    } else if (rewardType === 'radio_slots') {
+      patch.radio_fav_limit = (user.radio_fav_limit || 5) + 5;
+      message = '+5 espacios para radios favoritas desbloqueados';
     }
 
     const updated = await store.updateUser(user.telegram_id, patch);

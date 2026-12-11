@@ -1,5 +1,5 @@
 /**
- * Registro declarativo de las 7 apps de F3nix Hub.
+ * Registro declarativo de las 8 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
@@ -16,6 +16,20 @@ export const HUB_APPS = [
     accentGrad: 'from-emerald-400 via-teal-400 to-sky-500',
     themeHex: '#050A12',
     tagline: 'Resumen 60s + Audio, Anti-Clickbait, Foto Limpia EXIF, Bóveda AES-256, QR Seguro y 3 minijuegos.',
+  },
+  {
+    id: 'radio',
+    name: 'F3nix Radio',
+    shortName: 'Radio',
+    category: 'utility',
+    categoryLabel: 'Radio Mundial · Auto',
+    icon: '📻',
+    badge: '🚗 Modo Auto',
+    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
+    cardClass: 'glass-radio',
+    accentGrad: 'from-rose-500 via-pink-500 to-amber-400',
+    themeHex: '#080912',
+    tagline: 'Radios en vivo de todo el mundo con Modo Auto (segundo plano, pantalla apagada y controles al volante).',
   },
   {
     id: 'trivia',

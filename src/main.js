@@ -6,6 +6,7 @@ import { soundEngine } from './audio.js';
 import { api } from './apiClient.js';
 import { HUB_APPS, getAppMeta } from './hub/registry.js';
 import { escapeHTML, formatNum } from './core/utils.js';
+import { radioEngine, countryFlag } from './core/radioEngine.js';
 import {
   initTelegramApp,
   setBackButtonVisible,
@@ -97,6 +98,7 @@ function updateHeaderUI() {
 
   $('hub-bottom-nav').classList.toggle('hidden', appState.currentAppId !== 'hub');
   setBackButtonVisible(appState.currentAppId !== 'hub');
+  syncGlobalRadioBar();
 
   const p = appState.profile;
   if (p) {
@@ -202,7 +204,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'bunker', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'bunker', 'radio', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -231,6 +233,9 @@ async function openApp(appId, param = null) {
     } else if (valid === 'bunker') {
       const mod = await import('./apps/bunker/index.js');
       appState.activeInstance = mod.mountBunkerApp(viewport, sharedCtx, { initialTab: param });
+    } else if (valid === 'radio') {
+      const mod = await import('./apps/radio/index.js');
+      appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
     } else if (valid === 'trivia') {
       const mod = await import('./apps/trivia/index.js');
       appState.activeInstance = mod.mountTriviaApp(viewport, sharedCtx, { initialRoomCode: param });
@@ -365,10 +370,58 @@ async function handleBuyWithStars(productId) {
 }
 
 // ============================================================================
+// MINI-REPRODUCTOR GLOBAL DE F3NIX RADIO
+// ============================================================================
+function syncGlobalRadioBar() {
+  const bar = $('global-radio-bar');
+  if (!bar) return;
+  const st = radioEngine.getState();
+  const shouldShow =
+    Boolean(st.station) &&
+    st.status !== 'idle' &&
+    appState.currentAppId !== 'radio';
+
+  bar.classList.toggle('hidden', !shouldShow);
+  bar.classList.toggle('bottom-[80px]', appState.currentAppId === 'hub');
+  bar.classList.toggle('bottom-2', appState.currentAppId !== 'hub');
+  if (!shouldShow) return;
+
+  $('grb-name').textContent = st.station.name;
+  $('grb-sub').textContent =
+    st.status === 'loading'
+      ? 'Conectando señal...'
+      : st.status === 'reconnecting'
+        ? st.errorText || 'Reconectando...'
+        : st.status === 'paused'
+          ? 'En pausa · Tocá para reanudar'
+          : `${countryFlag(st.station.countryCode)} ${st.station.country || 'En vivo'}`;
+  $('grb-play-btn').textContent = st.isPlaying ? '⏸' : '▶';
+  $('grb-eq').classList.toggle('eq-playing', st.status === 'playing');
+}
+
+// ============================================================================
 // ARRANQUE GLOBAL
 // ============================================================================
 function bindShellEvents() {
   document.addEventListener('pointerdown', () => soundEngine.unlock(), { once: true });
+
+  radioEngine.subscribe(syncGlobalRadioBar);
+  $('grb-open-btn')?.addEventListener('click', () => {
+    soundEngine.play('click');
+    openApp('radio');
+  });
+  $('grb-play-btn')?.addEventListener('click', () => {
+    soundEngine.play('click');
+    radioEngine.togglePlayPause();
+  });
+  $('grb-next-btn')?.addEventListener('click', () => {
+    soundEngine.play('click');
+    radioEngine.next();
+  });
+  $('grb-close-btn')?.addEventListener('click', () => {
+    soundEngine.play('click');
+    radioEngine.stop();
+  });
 
   $('header-home-btn').addEventListener('click', () => {
     if (appState.currentAppId !== 'hub') {

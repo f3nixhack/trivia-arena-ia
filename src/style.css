@@ -86,6 +86,14 @@ body[data-app="bunker"].arena-backdrop {
     radial-gradient(520px circle at 50% 105%, rgba(14, 165, 233, 0.1), transparent 60%);
 }
 
+body[data-app="radio"].arena-backdrop {
+  background-color: #080912;
+  background-image:
+    radial-gradient(620px circle at 15% -6%, rgba(244, 63, 94, 0.2), transparent 56%),
+    radial-gradient(560px circle at 90% 18%, rgba(245, 158, 11, 0.16), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(56, 189, 248, 0.11), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -189,6 +197,14 @@ body[data-app="bunker"].arena-backdrop {
     0 12px 28px -12px rgba(16, 185, 129, 0.32);
 }
 
+.glass-radio {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.22) 0%, rgba(14, 15, 28, 0.94) 54%, rgba(245, 158, 11, 0.18) 100%);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 12px 28px -12px rgba(244, 63, 94, 0.34);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -235,11 +251,21 @@ body[data-app="bunker"].arena-backdrop {
     0 10px 26px -6px rgba(13, 148, 136, 0.45);
 }
 
+.btn-hero-radio {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #E11D48 0%, #F43F5E 48%, #F59E0B 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 10px 26px -6px rgba(244, 63, 94, 0.46);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
 .btn-hero-shield::after,
-.btn-hero-bunker::after {
+.btn-hero-bunker::after,
+.btn-hero-radio::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -295,6 +321,19 @@ body[data-app="bunker"].arena-backdrop {
 .anim-pop { animation: pop 0.24s ease-out; }
 .streak-glow { animation: streakPulse 1.5s infinite; }
 .loading-shimmer { animation: barShimmer 1.6s ease-in-out infinite; }
+
+@keyframes eqBounce {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.eq-playing .eq-bar {
+  transform-origin: bottom;
+  animation: eqBounce 0.75s ease-in-out infinite;
+}
+.eq-playing .eq-bar:nth-child(2) { animation-delay: 0.18s; }
+.eq-playing .eq-bar:nth-child(3) { animation-delay: 0.36s; }
+.eq-playing .eq-bar:nth-child(4) { animation-delay: 0.1s; }
 
 .thin-scroll::-webkit-scrollbar { width: 4px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }

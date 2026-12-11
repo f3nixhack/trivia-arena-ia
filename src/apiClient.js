@@ -183,6 +183,27 @@ export const api = {
     });
   },
 
+  // F3nix Radio (Dial Mundial + Favoritas)
+  getRadioCountries() {
+    return apiRequest('/api/radio/countries', { method: 'GET' });
+  },
+  getRadioStations({ country = 'AR', tag = '', q = '', limit = 28 } = {}) {
+    const params = new URLSearchParams({ country, tag, q, limit: String(limit) });
+    return apiRequest(`/api/radio/stations?${params.toString()}`, { method: 'GET' });
+  },
+  getRadioStation(uuid) {
+    return apiRequest(`/api/radio/station/${encodeURIComponent(uuid)}`, { method: 'GET' });
+  },
+  getRadioFavorites() {
+    return apiRequest('/api/radio/favorites', { method: 'GET' });
+  },
+  toggleRadioFavorite(station) {
+    return apiRequest('/api/radio/favorites/toggle', { method: 'POST', body: { station } });
+  },
+  claimRadioListenBonus() {
+    return apiRequest('/api/radio/listen-bonus', { method: 'POST', body: {} });
+  },
+
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType, extra = {}) {
     return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType, ...extra } });

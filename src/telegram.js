@@ -85,8 +85,8 @@ export function parseInitialRoute() {
   }
   if (urlParams.get('app')) {
     const a = urlParams.get('app').toLowerCase();
-    if (['hub', 'bunker', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
-      return { app: a, param: urlParams.get('tab') || urlParams.get('code') || null };
+    if (['hub', 'bunker', 'radio', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
+      return { app: a, param: urlParams.get('station') || urlParams.get('tab') || urlParams.get('code') || null };
     }
     if (a === 'ayer') {
       return { app: 'trivia', param: '__AYER__' };
@@ -104,6 +104,10 @@ export function parseInitialRoute() {
     if (lower === 'bunker') return { app: 'bunker', param: null };
     if (lower.startsWith('bunker_')) {
       return { app: 'bunker', param: lower.slice(7) };
+    }
+    if (lower === 'radio') return { app: 'radio', param: null };
+    if (lower.startsWith('radio_')) {
+      return { app: 'radio', param: rawStart.slice(6) };
     }
     if (lower === 'trivia') return { app: 'trivia', param: null };
     if (lower === 'ayer' || lower.startsWith('ayer_')) return { app: 'trivia', param: '__AYER__' };
@@ -183,6 +187,20 @@ export function openExternalTelegramLink(url) {
   if (tg && typeof tg.openTelegramLink === 'function' && /^https:\/\/t\.me\//i.test(url)) {
     try {
       tg.openTelegramLink(url);
+      return true;
+    } catch {}
+  }
+  window.open(url, '_blank', 'noopener');
+  return false;
+}
+
+/**
+ * Abre una URL HTTPS en el navegador externo del teléfono (Chrome/Safari) para soporte real de segundo plano y MediaSession en el auto.
+ */
+export function openExternalBrowserUrl(url) {
+  if (tg && typeof tg.openLink === 'function') {
+    try {
+      tg.openLink(url);
       return true;
     } catch {}
   }

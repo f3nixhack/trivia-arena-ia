@@ -92,6 +92,7 @@ function getMemoryStore() {
   if (!m.mandoRuns) m.mandoRuns = [];
   if (!m.bunkerReports) m.bunkerReports = [];
   if (!m.bunkerScores) m.bunkerScores = [];
+  if (!m.radioFavorites) m.radioFavorites = [];
   return m;
 }
 
@@ -172,6 +173,8 @@ export function formatPublicProfile(user) {
       channelClaimed: Boolean(user.claimed_community_channel),
       groupClaimed: Boolean(user.claimed_community_group),
     },
+    radioFavLimit: isPro ? 999 : (user.radio_fav_limit || 5),
+    radioBonusClaimedToday: user.radio_bonus_date === today,
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }
@@ -1069,6 +1072,90 @@ export function createStore(env) {
     );
   }
 
+  // ---- F3NIX RADIO FAVORITAS ----
+  async function getRadioFavorites(userId) {
+    if (!useSupabase) {
+      return getMemoryStore()
+        .radioFavorites.filter((f) => f.user_id === userId)
+        .map((f) => ({
+          uuid: f.station_uuid,
+          name: f.name,
+          streamUrl: f.stream_url,
+          countryCode: f.country_code,
+          country: f.country,
+          favicon: f.favicon,
+          tags: f.tags,
+          bitrate: f.bitrate,
+        }));
+    }
+    const rows =
+      (await sbFetch(
+        env,
+        `radio_favorites?user_id=eq.${encodeURIComponent(userId)}&select=*&order=created_at.desc&limit=100`
+      )) || [];
+    return rows.map((f) => ({
+      uuid: f.station_uuid,
+      name: f.name,
+      streamUrl: f.stream_url,
+      countryCode: f.country_code,
+      country: f.country,
+      favicon: f.favicon,
+      tags: f.tags,
+      bitrate: f.bitrate,
+    }));
+  }
+
+  async function toggleRadioFavorite(userId, station, maxAllowed = 5) {
+    const cleanUuid = String(station.uuid || '').slice(0, 64);
+    const current = await getRadioFavorites(userId);
+    const exists = current.some((f) => f.uuid === cleanUuid);
+
+    if (exists) {
+      if (!useSupabase) {
+        const mem = getMemoryStore();
+        mem.radioFavorites = mem.radioFavorites.filter(
+          (f) => !(f.user_id === userId && f.station_uuid === cleanUuid)
+        );
+      } else {
+        await sbFetch(
+          env,
+          `radio_favorites?user_id=eq.${encodeURIComponent(userId)}&station_uuid=eq.${encodeURIComponent(cleanUuid)}`,
+          { method: 'DELETE' }
+        );
+      }
+      return { added: false, limitReached: false, favorites: await getRadioFavorites(userId) };
+    }
+
+    if (current.length >= maxAllowed) {
+      return { added: false, limitReached: true, favorites: current };
+    }
+
+    const record = {
+      user_id: userId,
+      station_uuid: cleanUuid,
+      name: String(station.name || 'Emisora').slice(0, 64),
+      stream_url: String(station.streamUrl || '').slice(0, 350),
+      country_code: String(station.countryCode || '').slice(0, 4),
+      country: String(station.country || '').slice(0, 32),
+      favicon: String(station.favicon || '').slice(0, 350),
+      tags: String(station.tags || '').slice(0, 120),
+      bitrate: Number(station.bitrate || 128),
+      created_at: new Date().toISOString(),
+    };
+
+    if (!useSupabase) {
+      getMemoryStore().radioFavorites.unshift(record);
+    } else {
+      await sbFetch(env, 'radio_favorites?on_conflict=user_id,station_uuid', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates',
+        body: record,
+      });
+    }
+
+    return { added: true, limitReached: false, favorites: await getRadioFavorites(userId) };
+  }
+
   // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
@@ -1124,6 +1211,8 @@ export function createStore(env) {
     addBunkerReport,
     saveBunkerScore,
     getBunkerLeaderboard,
+    getRadioFavorites,
+    toggleRadioFavorite,
     recordStarsPayment,
   };
 }

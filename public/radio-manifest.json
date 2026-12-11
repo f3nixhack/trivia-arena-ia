@@ -1,0 +1,19 @@
+{
+  "name": "F3nix Radio · Modo Auto",
+  "short_name": "F3nix Radio",
+  "description": "Radios en vivo de todo el mundo en segundo plano con controles Bluetooth al volante.",
+  "start_url": "/radio.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05070E",
+  "theme_color": "#05070E",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

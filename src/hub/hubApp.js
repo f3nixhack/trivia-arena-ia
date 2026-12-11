@@ -47,7 +47,7 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                7 apps ligeras: noticias con audio, ciberseguridad local y juegos en vivo.
+                8 apps ligeras: noticias con audio, radio mundial, ciberseguridad y juegos.
               </p>
             </div>
             <button type="button" data-launch="bunker"
@@ -110,7 +110,7 @@ export function mountHubApp(container, ctx) {
         <!-- Filtros rápidos en grilla limpia (sin scroll) -->
         <div class="grid grid-cols-4 gap-1.5">
           ${[
-            { id: 'all', label: 'Todas (7)' },
+            { id: 'all', label: 'Todas (8)' },
             { id: 'news', label: '🗞️ Diario' },
             { id: 'game', label: '🎮 Juegos' },
             { id: 'utility', label: '🛠️ Útiles' },
