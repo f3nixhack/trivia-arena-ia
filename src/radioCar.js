@@ -169,6 +169,14 @@ function render() {
         </button>
       </div>
 
+      <!-- Volumen -->
+      <div class="flex items-center gap-3 px-1">
+        <span class="text-sm text-slate-300 shrink-0">🔊</span>
+        <input id="car-vol-slider" type="range" min="0" max="1" step="0.05" value="${rs.volume}"
+          class="flex-1 accent-rose-400 h-2 bg-white/15 rounded-lg cursor-pointer" />
+        <span class="text-xs font-black text-slate-300 tabular-nums w-9 text-right">${Math.round(rs.volume * 100)}%</span>
+      </div>
+
       <!-- Controles rápidos del tablero: Wake Lock, Favorita, Sleep Timer -->
       <div class="grid grid-cols-3 gap-2">
         <button id="car-wakelock-btn" type="button"
@@ -290,6 +298,7 @@ function render() {
   });
   root.querySelector('#car-prev-btn')?.addEventListener('click', () => radioEngine.prev());
   root.querySelector('#car-next-btn')?.addEventListener('click', () => radioEngine.next());
+  root.querySelector('#car-vol-slider')?.addEventListener('input', (e) => radioEngine.setVolume(e.target.value));
   root.querySelector('#car-wakelock-btn')?.addEventListener('click', () => radioEngine.toggleWakeLock());
   root.querySelector('#car-fav-btn')?.addEventListener('click', () => toggleLocalFavorite(st));
   root.querySelector('#car-sleep-btn')?.addEventListener('click', () => {

@@ -218,7 +218,14 @@ export async function searchRadioStations({ country = 'AR', tag = '', q = '', li
   const seenNames = new Set();
 
   if (Array.isArray(rawList)) {
-    for (const raw of rawList) {
+    // Priorizar MP3 primero (100% compatible en todos los navegadores, Android, iOS y Telegram WebView)
+    const prioritized = [...rawList].sort((a, b) => {
+      const aMp3 = String(a.codec || '').toUpperCase().includes('MP3') ? 0 : 1;
+      const bMp3 = String(b.codec || '').toUpperCase().includes('MP3') ? 0 : 1;
+      return aMp3 - bMp3;
+    });
+
+    for (const raw of prioritized) {
       if (stations.length >= maxLimit) break;
       const candidateUrl = String(raw.url_resolved || raw.url || '').trim();
       if (raw.lastcheckok === 0) continue;

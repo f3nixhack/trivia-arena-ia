@@ -1,9 +1,10 @@
 /**
  * Motor global persistente de audio para F3nix Radio (compartido entre F3nix Hub y Modo Auto PWA).
- * - Un único <audio> singleton: la radio sigue sonando al navegar entre las 8 apps del Hub.
+ * - Monta un <audio> real en document.body (requisito clave en Android/iOS/Telegram WebView).
+ * - Sin bucles falsos por `stalled` (usa watchdog real de 12s sin avance de tiempo).
+ * - Guard `switching` + `playNonce` para evitar que `pause` o `AbortError` corten la sintonización.
  * - Media Session API completa (pantalla bloqueada, estéreo Bluetooth del auto y botones del volante).
- * - Reconexión automática ante cortes de señal (túneles / cambio Wi-Fi <-> 4G).
- * - Wake Lock opcional (pantalla siempre encendida en soporte de auto) + Sleep Timer.
+ * - Wake Lock opcional + Sleep Timer.
  */
 
 const LS_LAST_KEY = 'f3nix_radio_last_v1';
@@ -41,22 +42,49 @@ function writeJsonLS(key, val) {
   } catch {}
 }
 
+function createMountedAudioElement() {
+  if (typeof document !== 'undefined') {
+    const existing = document.getElementById('f3nix-radio-audio');
+    if (existing) return existing;
+    const el = document.createElement('audio');
+    el.id = 'f3nix-radio-audio';
+    el.preload = 'none';
+    el.setAttribute('playsinline', '');
+    el.setAttribute('webkit-playsinline', '');
+    el.style.display = 'none';
+    const attach = () => {
+      if (!document.getElementById('f3nix-radio-audio') && document.body) {
+        document.body.appendChild(el);
+      }
+    };
+    if (document.body) attach();
+    else window.addEventListener('DOMContentLoaded', attach, { once: true });
+    return el;
+  }
+  const el = new Audio();
+  el.preload = 'none';
+  return el;
+}
+
 class RadioEngine {
   constructor() {
-    this.audio = new Audio();
-    this.audio.preload = 'none';
-    this.audio.setAttribute('playsinline', '');
+    this.audio = createMountedAudioElement();
 
     const savedVol = Number(localStorage.getItem(LS_VOL_KEY));
-    this.volume = Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1 ? savedVol : 0.9;
+    this.volume = Number.isFinite(savedVol) && savedVol > 0 && savedVol <= 1 ? savedVol : 0.95;
     this.audio.volume = this.volume;
+    this.audio.muted = false;
 
     this.station = readJsonLS(LS_LAST_KEY, null);
     this.playlist = [];
     this.status = 'idle'; // idle | loading | playing | paused | reconnecting | error
     this.errorText = '';
+    this.playNonce = 0;
+    this.switching = false;
     this.retryCount = 0;
     this.retryTimer = null;
+    this.stallWatchdog = null;
+    this.lastObservedTime = -1;
     this.sleepUntil = null;
     this.sleepInterval = null;
     this.wakeLock = null;
@@ -116,17 +144,21 @@ class RadioEngine {
     }
   }
 
-  clearRetry() {
+  clearTimers() {
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
+    }
+    if (this.stallWatchdog) {
+      clearTimeout(this.stallWatchdog);
+      this.stallWatchdog = null;
     }
   }
 
   startListenCounter() {
     if (this.listenTick) return;
     this.listenTick = setInterval(() => {
-      if (this.status === 'playing') {
+      if (this.status === 'playing' && !this.audio.paused) {
         this.listenSeconds += 1;
         if (this.listenSeconds % 5 === 0) this.emit();
       }
@@ -140,9 +172,25 @@ class RadioEngine {
     }
   }
 
+  armStallWatchdog(expectedNonce) {
+    if (this.stallWatchdog) clearTimeout(this.stallWatchdog);
+    this.lastObservedTime = this.audio.currentTime;
+    this.stallWatchdog = setTimeout(() => {
+      this.stallWatchdog = null;
+      if (expectedNonce !== this.playNonce) return;
+      if (this.status !== 'playing' && this.status !== 'loading') return;
+      if (this.audio.paused) return;
+      // Solo reconectar si realmente lleva 12 segundos congelado sin avanzar
+      if (Math.abs(this.audio.currentTime - this.lastObservedTime) < 0.05) {
+        this.scheduleReconnect(expectedNonce);
+      }
+    }, 12000);
+  }
+
   bindAudioEvents() {
     this.audio.addEventListener('playing', () => {
-      this.clearRetry();
+      this.switching = false;
+      this.clearTimers();
       this.retryCount = 0;
       this.status = 'playing';
       this.errorText = '';
@@ -152,15 +200,26 @@ class RadioEngine {
     });
 
     this.audio.addEventListener('waiting', () => {
+      if (this.switching) return;
       if (this.status === 'playing') {
         this.status = 'loading';
         this.emit();
+        this.armStallWatchdog(this.playNonce);
+      }
+    });
+
+    this.audio.addEventListener('stalled', () => {
+      if (this.switching) return;
+      if (this.status === 'playing' || this.status === 'loading') {
+        // En streams en vivo Chrome dispara `stalled` seguido; nunca cortar de inmediato, usar watchdog 12s
+        this.armStallWatchdog(this.playNonce);
       }
     });
 
     this.audio.addEventListener('pause', () => {
+      if (this.switching) return;
       this.stopListenCounter();
-      if (this.status !== 'idle' && this.status !== 'reconnecting' && this.status !== 'error') {
+      if (this.status === 'playing') {
         this.status = 'paused';
         this.updateMediaSession('paused');
         this.emit();
@@ -168,14 +227,9 @@ class RadioEngine {
     });
 
     this.audio.addEventListener('error', () => {
+      if (this.switching) return;
       if (this.status === 'idle' || this.status === 'paused' || !this.station) return;
-      this.scheduleReconnect();
-    });
-
-    this.audio.addEventListener('stalled', () => {
-      if (this.status === 'playing' && this.station) {
-        this.scheduleReconnect();
-      }
+      this.scheduleReconnect(this.playNonce);
     });
   }
 
@@ -188,13 +242,14 @@ class RadioEngine {
     });
   }
 
-  scheduleReconnect() {
-    this.clearRetry();
+  scheduleReconnect(expectedNonce) {
+    if (expectedNonce !== this.playNonce) return;
+    this.clearTimers();
     if (!this.station) return;
 
     if (this.retryCount >= 3) {
       this.status = 'error';
-      this.errorText = 'Esta emisora no responde ahora. Probá otra de la lista.';
+      this.errorText = 'Esta emisora no responde o el formato no es compatible. Probá otra radio.';
       this.stopListenCounter();
       this.updateMediaSession('paused');
       this.emit();
@@ -207,18 +262,25 @@ class RadioEngine {
     this.emit();
 
     this.retryTimer = setTimeout(() => {
-      if (!this.station || this.status !== 'reconnecting') return;
+      if (expectedNonce !== this.playNonce || !this.station || this.status !== 'reconnecting') return;
       try {
+        this.switching = true;
         this.audio.src = this.station.streamUrl;
-        this.audio.load();
+        this.audio.muted = false;
+        this.audio.volume = this.volume;
         const p = this.audio.play();
+        this.switching = false;
         if (p && typeof p.catch === 'function') {
-          p.catch(() => this.scheduleReconnect());
+          p.catch((err) => {
+            if (expectedNonce !== this.playNonce || err?.name === 'AbortError') return;
+            this.scheduleReconnect(expectedNonce);
+          });
         }
       } catch {
-        this.scheduleReconnect();
+        this.switching = false;
+        this.scheduleReconnect(expectedNonce);
       }
-    }, this.retryCount * 2200);
+    }, this.retryCount * 2000);
   }
 
   updateMediaSession(playbackState) {
@@ -248,13 +310,21 @@ class RadioEngine {
     } catch {}
   }
 
-  async play(station, list = null) {
-    if (!station || !station.streamUrl) return;
+  play(station, list = null) {
+    if (!station || !station.streamUrl) return Promise.resolve();
     if (Array.isArray(list) && list.length) {
       this.playlist = list;
     }
-    this.clearRetry();
+
+    const nonce = ++this.playNonce;
+    this.clearTimers();
     this.retryCount = 0;
+    this.switching = true;
+
+    try {
+      this.audio.pause();
+    } catch {}
+
     this.station = station;
     writeJsonLS(LS_LAST_KEY, station);
     this.status = 'loading';
@@ -263,37 +333,51 @@ class RadioEngine {
     this.emit();
 
     try {
-      this.audio.pause();
-      this.audio.src = station.streamUrl;
+      this.audio.muted = false;
       this.audio.volume = this.volume;
-      this.audio.load();
-      await this.audio.play();
-    } catch (err) {
-      // Autoplay policy o error momentáneo del stream
-      if (err?.name === 'NotAllowedError') {
-        this.status = 'paused';
-        this.errorText = 'Tocá ▶ para iniciar el sonido.';
-        this.emit();
-      } else {
-        this.scheduleReconnect();
+      this.audio.src = station.streamUrl;
+      const playPromise = this.audio.play();
+      this.switching = false;
+      this.armStallWatchdog(nonce);
+
+      if (playPromise && typeof playPromise.then === 'function') {
+        return playPromise.catch((err) => {
+          if (nonce !== this.playNonce || err?.name === 'AbortError') return;
+          if (err?.name === 'NotAllowedError') {
+            this.clearTimers();
+            this.status = 'paused';
+            this.errorText = 'Tocá el botón ▶ grande para activar el sonido.';
+            this.emit();
+          } else {
+            this.scheduleReconnect(nonce);
+          }
+        });
       }
+      return Promise.resolve();
+    } catch {
+      this.switching = false;
+      this.scheduleReconnect(nonce);
+      return Promise.resolve();
     }
   }
 
-  async resume() {
+  resume() {
     if (!this.station) {
       if (this.playlist[0]) return this.play(this.playlist[0]);
-      return;
+      return Promise.resolve();
     }
     return this.play(this.station);
   }
 
   pause() {
-    this.clearRetry();
+    this.playNonce += 1;
+    this.clearTimers();
     this.stopListenCounter();
+    this.switching = true;
     try {
       this.audio.pause();
     } catch {}
+    this.switching = false;
     this.status = 'paused';
     this.errorText = '';
     this.updateMediaSession('paused');
@@ -301,14 +385,17 @@ class RadioEngine {
   }
 
   stop() {
-    this.clearRetry();
+    this.playNonce += 1;
+    this.clearTimers();
     this.stopListenCounter();
     this.clearSleepTimer();
+    this.switching = true;
     try {
       this.audio.pause();
       this.audio.removeAttribute('src');
       this.audio.load();
     } catch {}
+    this.switching = false;
     this.status = 'idle';
     this.errorText = '';
     try {
@@ -344,6 +431,7 @@ class RadioEngine {
   setVolume(v) {
     const clamped = Math.max(0, Math.min(1, Number(v)));
     this.volume = clamped;
+    this.audio.muted = clamped <= 0;
     this.audio.volume = clamped;
     try {
       localStorage.setItem(LS_VOL_KEY, String(clamped));
