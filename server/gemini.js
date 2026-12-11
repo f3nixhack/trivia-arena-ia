@@ -6,9 +6,9 @@
 const DEFAULT_MODEL = 'gemini-flash-lite-latest';
 const FALLBACK_MODELS = [
   'gemini-flash-lite-latest',
-  'gemini-flash-latest',
   'gemini-3.1-flash-lite',
-  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-latest',
 ];
 
 const DIFFICULTY_PROMPTS = {
