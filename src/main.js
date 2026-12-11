@@ -1,6 +1,6 @@
-import './style.css';
 import { soundEngine } from './audio.js';
 import { api } from './apiClient.js';
+import { launchConfetti } from './confetti.js';
 import {
   initTelegramApp,
   setBackButtonVisible,
@@ -11,6 +11,23 @@ import {
   openStarsInvoice,
   copyToClipboard,
 } from './telegram.js';
+
+const RANDOM_TOPICS = [
+  'Rock Argentino y Clásicos',
+  'Universo Marvel y DC',
+  'Videojuegos Retro y Modernos',
+  'Mitología Griega y Nórdica',
+  'Series de Culto de los 2000',
+  'Astronomía y Misterios del Espacio',
+  'Fútbol Sudamericano e Historia',
+  'Anime Shonen Legendario',
+  'Grandes Inventos de la Historia',
+  'Gastronomía y Platos del Mundo',
+  'Cine de Terror y Suspenso',
+  'Curiosidades del Cuerpo Humano',
+  'Geografía y Banderas del Mundo',
+  'Tecnología e Inteligencia Artificial',
+];
 
 const QUESTION_DURATION = 15.0;
 const MAX_POWERUPS_PER_MATCH = 2;
@@ -169,7 +186,7 @@ async function bootstrapApp() {
   } else if (state.tgCtx.isInsideTelegram) {
     $('group-badge-text').textContent = 'Conectado a Telegram';
   } else {
-    $('group-badge-text').textContent = 'Vista local · Lista para Telegram';
+    $('group-badge-text').textContent = 'Modo local · Telegram OK';
   }
 
   bindEventListeners();
@@ -198,26 +215,42 @@ function renderProfileUI() {
   const p = state.profile;
   if (!p) return;
 
+  const displayName = $('player-name').value.trim() || p.firstName || 'Jugador';
+  if (!$('player-name').value.trim() && p.firstName) {
+    $('player-name').value = p.firstName;
+  }
+  const avatarEl = $('profile-avatar-circle');
+  if (avatarEl) {
+    avatarEl.textContent = displayName.charAt(0).toUpperCase() || 'J';
+  }
+  const level = 1 + Math.floor((p.xp || 0) / 500);
+  const lvlEl = $('profile-level-text');
+  if (lvlEl) {
+    lvlEl.textContent = p.isPro
+      ? `⭐ Arena PRO · Nivel ${level} · ${(p.xp || 0).toLocaleString('es-AR')} XP`
+      : `Nivel ${level} · ${(p.xp || 0).toLocaleString('es-AR')} XP`;
+  }
+
   $('home-streak').textContent = `🔥 ${p.dailyStreak} ${p.dailyStreak === 1 ? 'día' : 'días'}`;
   $('home-creations-left').textContent = p.isPro
-    ? '∞ PRO'
-    : `${p.dailyCreationsRemaining} / ${p.dailyCreationsLimit}`;
+    ? '∞ Ilimitadas'
+    : `${p.dailyCreationsRemaining} / ${p.dailyCreationsLimit} hoy`;
 
   const totalPowerups =
     (p.powerups?.fiftyFifty || 0) +
     (p.powerups?.extraTime || 0) +
     (p.powerups?.doublePoints || 0);
-  $('home-powerups-total').textContent = `✨ ${totalPowerups}`;
+  $('home-powerups-total').textContent = `${totalPowerups}`;
   $('header-pro-label').textContent = p.isPro ? 'PRO ✓' : 'Tienda';
 
   if (state.dailyInfo?.alreadyPlayed) {
     $('daily-status-badge').textContent = 'JUGADO';
     $('daily-status-badge').className =
-      'text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-tg-primary/20 text-tg-primary';
+      'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-tg-primary/20 text-tg-primary border border-tg-primary/35';
   } else {
-    $('daily-status-badge').textContent = 'GRATIS';
+    $('daily-status-badge').textContent = 'HOY · GRATIS';
     $('daily-status-badge').className =
-      'text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-tg-success/20 text-tg-success';
+      'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
   }
 
   const adsLeft = Math.max(0, (p.maxDailyAds || 6) - (p.adsWatchedToday || 0));
@@ -295,6 +328,29 @@ function bindEventListeners() {
     });
   });
 
+  // Botón tema al azar ("Sorprendeme")
+  const randomBtn = $('random-topic-btn');
+  if (randomBtn) {
+    randomBtn.addEventListener('click', () => {
+      soundEngine.play('click');
+      triggerHaptic('light');
+      const current = $('topic-input').value.trim();
+      const pool = RANDOM_TOPICS.filter((t) => t !== current);
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      $('topic-input').value = pick;
+      $('topic-input').focus();
+    });
+  }
+
+  // Sincronizar inicial del avatar al escribir nombre
+  $('player-name').addEventListener('input', () => {
+    const val = $('player-name').value.trim();
+    const avatarEl = $('profile-avatar-circle');
+    if (avatarEl) {
+      avatarEl.textContent = (val || state.profile?.firstName || 'J').charAt(0).toUpperCase();
+    }
+  });
+
   // Dificultad
   document.querySelectorAll('.diff-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -304,8 +360,8 @@ function bindEventListeners() {
       document.querySelectorAll('.diff-btn').forEach((b) => {
         const active = b.dataset.difficulty === state.selectedDifficulty;
         b.className = active
-          ? 'diff-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary'
-          : 'diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400';
+          ? 'diff-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary border border-tg-primary/30 transition'
+          : 'diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 transition';
       });
     });
   });
@@ -319,8 +375,8 @@ function bindEventListeners() {
       document.querySelectorAll('.count-btn').forEach((b) => {
         const active = Number(b.dataset.count) === state.selectedCount;
         b.className = active
-          ? 'count-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary'
-          : 'count-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400';
+          ? 'count-btn py-1.5 rounded-lg text-[11px] font-extrabold bg-tg-primary/20 text-tg-primary border border-tg-primary/30 transition'
+          : 'count-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 transition';
       });
     });
   });
@@ -369,11 +425,11 @@ function setGameMode(mode) {
 
   const isGroup = mode === 'group';
   $('mode-group-btn').className = isGroup
-    ? 'py-2 px-3 rounded-xl text-xs font-extrabold transition bg-tg-primary text-white shadow'
-    : 'py-2 px-3 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white';
+    ? 'py-2 px-3 rounded-lg text-xs font-extrabold transition bg-gradient-to-r from-tg-primary to-sky-500 text-white shadow-md shadow-tg-primary/25 flex items-center justify-center gap-1.5'
+    : 'py-2 px-3 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
   $('mode-practice-btn').className = !isGroup
-    ? 'py-2 px-3 rounded-xl text-xs font-extrabold transition bg-tg-accent text-white shadow'
-    : 'py-2 px-3 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white';
+    ? 'py-2 px-3 rounded-lg text-xs font-extrabold transition bg-gradient-to-r from-tg-accent to-indigo-500 text-white shadow-md shadow-tg-accent/25 flex items-center justify-center gap-1.5'
+    : 'py-2 px-3 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
 
   $('start-btn-text').textContent = isGroup
     ? 'Crear Sala con IA y Jugar'
@@ -683,6 +739,27 @@ function updatePowerupButtonsUI() {
   $('pu-x2-btn').disabled = locked || state.usedX2OnCurrent;
 }
 
+function renderQuestionProgressDots() {
+  const container = $('question-progress-dots');
+  if (!container || !state.room) return;
+
+  container.innerHTML = state.room.questions
+    .map((q, idx) => {
+      const log = state.answersLog[idx];
+      let cls = 'bg-white/10';
+      if (log) {
+        cls =
+          log.selectedIndex === q.correctIndex
+            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.55)]'
+            : 'bg-rose-500/85';
+      } else if (idx === state.currentIndex) {
+        cls = 'bg-tg-primary shadow-[0_0_8px_rgba(42,171,238,0.75)] animate-pulse';
+      }
+      return `<div class="h-1 flex-1 rounded-full transition-all duration-300 ${cls}"></div>`;
+    })
+    .join('');
+}
+
 function loadQuestion(index) {
   clearRoundTimers();
   state.currentIndex = index;
@@ -711,17 +788,18 @@ function loadQuestion(index) {
   updateStreakBadge();
   updatePowerupButtonsUI();
   renderLiveLeaderboard();
+  renderQuestionProgressDots();
 
   const letters = ['A', 'B', 'C', 'D'];
   $('options-container').innerHTML = qData.options
     .map(
       (optText, i) => `
       <button type="button" id="opt-btn-${i}" data-index="${i}"
-        class="option-btn w-full text-left p-3.5 rounded-2xl bg-tg-card hover:bg-tg-card-hover border border-tg-border active:scale-[0.99] transition-all duration-150 flex items-center gap-3 group">
-        <span id="opt-badge-${i}" class="w-8 h-8 rounded-xl bg-tg-bg border border-tg-border group-hover:border-tg-primary text-xs font-extrabold text-slate-300 group-hover:text-tg-primary flex items-center justify-center shrink-0 transition">
+        class="option-btn w-full text-left p-3.5 rounded-2xl glass-subtle hover:bg-tg-card-hover hover:border-tg-primary/45 active:scale-[0.985] transition-all duration-150 flex items-center gap-3 group">
+        <span id="opt-badge-${i}" class="w-8 h-8 rounded-xl bg-tg-bg/90 border border-white/10 group-hover:border-tg-primary/60 text-xs font-extrabold text-slate-300 group-hover:text-tg-primary flex items-center justify-center shrink-0 transition">
           ${letters[i]}
         </span>
-        <span class="text-sm font-semibold text-white leading-snug">${escapeHTML(optText)}</span>
+        <span class="text-sm font-semibold text-slate-100 leading-snug">${escapeHTML(optText)}</span>
       </button>
     `
     )
@@ -926,6 +1004,7 @@ function handleUserAnswer(selectedIndex) {
   updateStreakBadge();
   updatePowerupButtonsUI();
   renderLiveLeaderboard();
+  renderQuestionProgressDots();
 
   // En modo grupo/diario avanzamos tras mostrar el micro-dato (1.9s); en práctica esperamos brevemente a bots
   const waitMs = state.room.mode === 'practice' && !state.practiceBots.every((b) => b.answered) ? 2100 : 1950;
@@ -970,6 +1049,7 @@ function handleTimeUp() {
   updateStreakBadge();
   updatePowerupButtonsUI();
   renderLiveLeaderboard();
+  renderQuestionProgressDots();
   advanceToNextQuestion(1950);
 }
 
@@ -1079,6 +1159,10 @@ async function finishMatch() {
 
   renderResultsScreen(state.room, leaderboard, state.lastResult);
   showScreen('results');
+
+  if (userRank === 1 || finalCorrect / Math.max(1, state.room.questions.length) >= 0.6) {
+    launchConfetti();
+  }
 }
 
 function showPreviousResults(room, prevScore, leaderboard) {
@@ -1123,11 +1207,32 @@ function renderResultsScreen(room, leaderboard, stats) {
   $('result-source-label').textContent =
     room.source === 'demo' ? 'Banco Demo' : room.source === 'cache' ? 'Caché IA' : 'Gemini IA';
 
-  // Podio seguro para 1, 2 o 3+ participantes (corrige bug cuando hay <3 jugadores)
+  // Podio metálico adaptativo (oro, plata, bronce) seguro para 1, 2 o 3+ jugadores
   const podiumSlots = [
-    { player: leaderboard[1] || null, rank: 2, height: 'h-20', medal: '🥈', border: 'border-slate-400/50' },
-    { player: leaderboard[0] || null, rank: 1, height: 'h-28', medal: '👑', border: 'border-tg-warning' },
-    { player: leaderboard[2] || null, rank: 3, height: 'h-16', medal: '🥉', border: 'border-amber-700/70' },
+    {
+      player: leaderboard[1] || null,
+      rank: 2,
+      height: 'h-20',
+      medal: '🥈',
+      border: 'border-slate-300/45',
+      pedestal: 'from-slate-800/80 to-slate-700/40',
+    },
+    {
+      player: leaderboard[0] || null,
+      rank: 1,
+      height: 'h-28',
+      medal: '👑',
+      border: 'border-amber-400/80',
+      pedestal: 'from-amber-500/20 via-slate-800/80 to-amber-500/10 shadow-[0_-8px_24px_-6px_rgba(245,158,11,0.3)]',
+    },
+    {
+      player: leaderboard[2] || null,
+      rank: 3,
+      height: 'h-16',
+      medal: '🥉',
+      border: 'border-amber-700/60',
+      pedestal: 'from-amber-950/60 to-slate-800/50',
+    },
   ];
 
   $('podium-container').innerHTML = podiumSlots
@@ -1136,18 +1241,18 @@ function renderResultsScreen(room, leaderboard, stats) {
         return `
           <div class="flex flex-col items-center opacity-55">
             <span class="text-base mb-1">${slot.medal}</span>
-            <div class="w-9 h-9 rounded-full border-2 border-dashed border-tg-border flex items-center justify-center text-xs text-slate-500 mb-1.5">?</div>
-            <p class="text-[11px] font-bold text-slate-400">Sin rival aún</p>
+            <div class="w-9 h-9 rounded-full border border-dashed border-slate-500/60 flex items-center justify-center text-xs text-slate-500 mb-1.5">?</div>
+            <p class="text-[11px] font-bold text-slate-400">Sin rival</p>
             <p class="text-[10px] text-slate-500 mb-1.5">Retá al grupo</p>
-            <div class="w-full ${slot.height} rounded-t-2xl bg-tg-card/40 border-t border-x border-dashed border-tg-border flex items-center justify-center">
-              <span class="text-lg font-black text-white/15">#${slot.rank}</span>
+            <div class="w-full ${slot.height} rounded-t-2xl bg-white/[0.03] border-t border-x border-dashed border-white/10 flex items-center justify-center">
+              <span class="font-display text-lg font-black text-white/15">#${slot.rank}</span>
             </div>
           </div>
         `;
       }
 
       const isMe = slot.player.user_id === myId;
-      const grad = AVATAR_GRADIENTS[i % AVATAR_GRADIENTS.length];
+      const grad = isMe ? AVATAR_GRADIENTS[0] : AVATAR_GRADIENTS[slot.rank % AVATAR_GRADIENTS.length];
       return `
         <div class="flex flex-col items-center">
           <span class="text-lg mb-1">${slot.medal}</span>
@@ -1158,8 +1263,8 @@ function renderResultsScreen(room, leaderboard, stats) {
             ${escapeHTML(slot.player.player_name)}${slot.player.is_pro ? ' ⭐' : ''}
           </p>
           <p class="text-[11px] font-bold text-slate-400 mb-1.5 tabular-nums">${Number(slot.player.score || 0).toLocaleString('es-AR')} pts</p>
-          <div class="w-full ${slot.height} rounded-t-2xl bg-gradient-to-t from-tg-card to-tg-card-hover border-t border-x ${slot.border} flex items-center justify-center">
-            <span class="text-xl font-black text-white/30">#${slot.rank}</span>
+          <div class="w-full ${slot.height} rounded-t-2xl bg-gradient-to-t ${slot.pedestal} border-t border-x ${slot.border} flex items-center justify-center">
+            <span class="font-display text-xl font-black text-white/30">#${slot.rank}</span>
           </div>
         </div>
       `;
@@ -1291,20 +1396,32 @@ function renderShopCatalog() {
   }
 
   container.innerHTML = items
-    .map(
-      (item) => `
-      <div class="p-3 rounded-2xl bg-tg-card border border-tg-border flex items-center justify-between gap-3">
+    .map((item) => {
+      const isProCard = item.id === 'arena_pro_30d';
+      return `
+      <div class="p-3.5 rounded-2xl ${
+        isProCard
+          ? 'glass-featured border-amber-400/45'
+          : 'glass-subtle'
+      } flex items-center justify-between gap-3 relative overflow-hidden">
         <div class="min-w-0">
-          <p class="text-xs font-extrabold text-white">${escapeHTML(item.title)}</p>
-          <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">${escapeHTML(item.description)}</p>
+          <div class="flex items-center gap-1.5">
+            <p class="text-xs font-extrabold text-white">${escapeHTML(item.title)}</p>
+            ${
+              isProCard
+                ? '<span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">PRO</span>'
+                : ''
+            }
+          </div>
+          <p class="text-[11px] text-slate-300/80 mt-0.5 leading-snug">${escapeHTML(item.description)}</p>
         </div>
         <button type="button" data-star-product="${escapeHTML(item.id)}"
-          class="buy-star-btn shrink-0 px-3 py-2 rounded-xl bg-tg-warning/20 hover:bg-tg-warning/30 border border-tg-warning/50 text-tg-warning text-xs font-black transition active:scale-95">
+          class="buy-star-btn shrink-0 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 border border-amber-400/50 text-amber-300 text-xs font-black transition active:scale-95">
           ⭐ ${item.stars}
         </button>
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 
   document.querySelectorAll('.buy-star-btn').forEach((btn) => {

@@ -23,10 +23,10 @@ export function initTelegramApp({ onBack } = {}) {
       tg.disableVerticalSwipes();
     }
     if (typeof tg.setHeaderColor === 'function') {
-      tg.setHeaderColor('#0B0F19');
+      tg.setHeaderColor('#070B14');
     }
     if (typeof tg.setBackgroundColor === 'function') {
-      tg.setBackgroundColor('#0B0F19');
+      tg.setBackgroundColor('#070B14');
     }
     if (onBack && tg.BackButton) {
       tg.BackButton.onClick(onBack);
