@@ -11,11 +11,11 @@ const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const LAB_IDEAS = [
   {
-    id: 'chamuyo',
-    title: '¿Real o Chamuyo?',
-    category: 'Noticias · Juego',
-    badge: '🗞️ Diario',
-    description: 'Deslizá 10 titulares del día: mitad noticias reales bizarras, mitad chamuyo de IA.',
+    id: 'oraculo',
+    title: 'Oráculo 24h',
+    category: 'Noticias · Predicciones',
+    badge: '🔮 24 horas',
+    description: '5 preguntas Sí/No sobre lo que va a pasar mañana en deportes, tech y cultura. Apostá F3nix Coins.',
   },
   {
     id: 'impostor',
@@ -87,6 +87,9 @@ function getMemoryStore() {
   if (!m.quorumEvents) m.quorumEvents = new Map();
   if (!m.quorumMembers) m.quorumMembers = [];
   if (!m.runnerRuns) m.runnerRuns = [];
+  if (!m.newsEditions) m.newsEditions = new Map();
+  if (!m.chamuyoPlays) m.chamuyoPlays = [];
+  if (!m.mandoRuns) m.mandoRuns = [];
   return m;
 }
 
@@ -760,6 +763,200 @@ export function createStore(env) {
     return rows?.[0] || record;
   }
 
+  // ---- JUEGOS DE NOTICIAS REALES (CHAMUYO, AL MANDO, EDICIÓN AYER) ----
+  async function getNewsEdition(editionKey) {
+    if (!useSupabase) {
+      return getMemoryStore().newsEditions.get(editionKey) || null;
+    }
+    const rows = await sbFetch(
+      env,
+      `news_editions?edition_key=eq.${encodeURIComponent(editionKey)}&select=*&limit=1`
+    );
+    return rows?.[0] || null;
+  }
+
+  async function saveNewsEdition({ editionKey, gameType, title, payload, source = 'ai' }) {
+    const record = {
+      edition_key: editionKey,
+      game_type: gameType,
+      title,
+      payload,
+      source,
+      created_at: new Date().toISOString(),
+    };
+    if (!useSupabase) {
+      getMemoryStore().newsEditions.set(editionKey, record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'news_editions?on_conflict=edition_key', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  async function getUserChamuyoPlay(editionKey, userId) {
+    if (!useSupabase) {
+      return (
+        getMemoryStore().chamuyoPlays.find(
+          (p) => p.edition_key === editionKey && p.user_id === userId
+        ) || null
+      );
+    }
+    const rows = await sbFetch(
+      env,
+      `chamuyo_plays?edition_key=eq.${encodeURIComponent(editionKey)}&user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`
+    );
+    return rows?.[0] || null;
+  }
+
+  async function saveChamuyoPlay(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.chamuyoPlays.findIndex(
+        (p) => p.edition_key === record.edition_key && p.user_id === record.user_id
+      );
+      if (idx >= 0) return mem.chamuyoPlays[idx];
+      mem.chamuyoPlays.push(record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'chamuyo_plays?on_conflict=edition_key,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  async function getChamuyoStats(editionKey, chatInstance, cards) {
+    let plays = [];
+    if (!useSupabase) {
+      plays = getMemoryStore()
+        .chamuyoPlays.filter((p) => p.edition_key === editionKey)
+        .sort((a, b) => b.score - a.score);
+    } else {
+      plays =
+        (await sbFetch(
+          env,
+          `chamuyo_plays?edition_key=eq.${encodeURIComponent(editionKey)}&select=*&order=score.desc&limit=100`
+        )) || [];
+    }
+
+    const groupPlays = chatInstance ? plays.filter((p) => p.chat_instance === chatInstance) : [];
+    const scopePlays = groupPlays.length >= 2 ? groupPlays : plays;
+    const scopeLabel = groupPlays.length >= 2 ? 'de tu grupo' : 'de la comunidad';
+
+    // Calcular en qué titular cayó más gente (más errores)
+    let biggestTrap = null;
+    if (scopePlays.length > 0 && Array.isArray(cards) && cards.length > 0) {
+      const failsByIdx = new Array(cards.length).fill(0);
+      const totalByIdx = new Array(cards.length).fill(0);
+      for (const p of scopePlays) {
+        const ans = Array.isArray(p.answers) ? p.answers : [];
+        for (const a of ans) {
+          if (typeof a.index === 'number' && a.index >= 0 && a.index < cards.length) {
+            totalByIdx[a.index] += 1;
+            if (!a.correct) failsByIdx[a.index] += 1;
+          }
+        }
+      }
+      let worstIdx = -1;
+      let worstPct = 0;
+      for (let i = 0; i < cards.length; i++) {
+        if (totalByIdx[i] === 0) continue;
+        const pct = Math.round((failsByIdx[i] / totalByIdx[i]) * 100);
+        if (pct > worstPct) {
+          worstPct = pct;
+          worstIdx = i;
+        }
+      }
+      if (worstIdx >= 0 && worstPct > 0) {
+        biggestTrap = {
+          cardIndex: worstIdx,
+          headline: cards[worstIdx].headline,
+          isReal: cards[worstIdx].isReal,
+          failPct: worstPct,
+          scopeLabel,
+          sampleSize: scopePlays.length,
+        };
+      }
+    }
+
+    return {
+      totalPlayers: plays.length,
+      biggestTrap,
+      leaderboard: plays.slice(0, 15).map((p) => ({
+        userId: p.user_id,
+        playerName: p.player_name,
+        avatarInitial: p.avatar_initial,
+        score: Number(p.score || 0),
+        correctCount: Number(p.correct_count || 0),
+        totalCards: Number(p.total_cards || 10),
+        isPro: Boolean(p.is_pro),
+      })),
+    };
+  }
+
+  async function getUserMandoRun(editionKey, userId) {
+    if (!useSupabase) {
+      return (
+        getMemoryStore().mandoRuns.find(
+          (r) => r.edition_key === editionKey && r.user_id === userId
+        ) || null
+      );
+    }
+    const rows = await sbFetch(
+      env,
+      `mando_runs?edition_key=eq.${encodeURIComponent(editionKey)}&user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`
+    );
+    return rows?.[0] || null;
+  }
+
+  async function saveMandoRun(record) {
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      const idx = mem.mandoRuns.findIndex(
+        (r) => r.edition_key === record.edition_key && r.user_id === record.user_id
+      );
+      if (idx >= 0) {
+        mem.mandoRuns[idx] = { ...mem.mandoRuns[idx], ...record };
+        return mem.mandoRuns[idx];
+      }
+      mem.mandoRuns.push(record);
+      return record;
+    }
+    const rows = await sbFetch(env, 'mando_runs?on_conflict=edition_key,user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: record,
+    });
+    return rows?.[0] || record;
+  }
+
+  async function getMandoLeaderboard(editionKey) {
+    let rows = [];
+    if (!useSupabase) {
+      rows = getMemoryStore()
+        .mandoRuns.filter((r) => r.edition_key === editionKey)
+        .sort((a, b) => b.survived_cards - a.survived_cards);
+    } else {
+      rows =
+        (await sbFetch(
+          env,
+          `mando_runs?edition_key=eq.${encodeURIComponent(editionKey)}&select=*&order=survived_cards.desc,created_at.desc&limit=15`
+        )) || [];
+    }
+    return rows.slice(0, 15).map((r) => ({
+      userId: r.user_id,
+      playerName: r.player_name,
+      avatarInitial: r.avatar_initial,
+      survivedCards: Number(r.survived_cards || 0),
+      grade: r.grade || 'B',
+      headline: r.newspaper_headline,
+    }));
+  }
+
   // ---- PAGOS TELEGRAM STARS ----
   async function recordStarsPayment({ telegramId, chargeId, productId, starsAmount, payload }) {
     const entry = {
@@ -803,6 +1000,14 @@ export function createStore(env) {
     getRunnerRuns,
     getUserRunnerRun,
     saveRunnerRun,
+    getNewsEdition,
+    saveNewsEdition,
+    getUserChamuyoPlay,
+    saveChamuyoPlay,
+    getChamuyoStats,
+    getUserMandoRun,
+    saveMandoRun,
+    getMandoLeaderboard,
     recordStarsPayment,
   };
 }

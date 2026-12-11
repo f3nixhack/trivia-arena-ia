@@ -85,6 +85,15 @@ class SoundEngine {
         this.tone(1318.5, 0.055, 0.12, { type: 'sine', gain: 0.11 });
       } else if (type === 'crash') {
         this.tone(180, 0, 0.28, { type: 'sawtooth', gain: 0.11, endFreq: 52 });
+      } else if (type === 'typewriter') {
+        // Clic seco de máquina de escribir
+        this.tone(1450 + Math.random() * 250, 0, 0.025, { type: 'square', gain: 0.045, endFreq: 680 });
+      } else if (type === 'stamp') {
+        // Golpe contundente de sello de tinta
+        this.tone(150, 0, 0.12, { type: 'triangle', gain: 0.17, endFreq: 55 });
+        this.tone(420, 0.015, 0.05, { type: 'square', gain: 0.05, endFreq: 180 });
+      } else if (type === 'card') {
+        this.tone(320, 0, 0.08, { type: 'sine', gain: 0.06, endFreq: 520 });
       }
     } catch {}
   }

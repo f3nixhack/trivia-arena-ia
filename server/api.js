@@ -7,6 +7,12 @@ import { authenticateRequest } from './telegramAuth.js';
 import { generateTriviaWithGemini, sanitizeTopic, normalizeTopicKey } from './gemini.js';
 import { analyzeMessageWithEscudo } from './modules/escudo.js';
 import {
+  generateChamuyoEdition,
+  generateMandoEdition,
+  generateEdicionAyerQuestions,
+  getIsoWeekKey,
+} from './modules/news.js';
+import {
   createStore,
   formatPublicProfile,
   generateRoomCode,
@@ -251,7 +257,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['trivia', 'runner', 'quorum', 'escudo'],
+      apps: ['trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -1098,6 +1104,303 @@ async function routeApiRequest(request, env = {}) {
       rank: rank > 0 ? rank : null,
       leaderboard: todayData.leaderboard,
       ghosts: todayData.ghosts.filter((g) => g.userId !== user.telegram_id).slice(0, 4),
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // ============================================================================
+  // 8B. JUEGOS DE NOTICIAS REALES: ¿REAL O CHAMUYO?, AL MANDO Y EDICIÓN AYER
+  // ============================================================================
+  if (method === 'GET' && path === '/api/news/chamuyo/today') {
+    const dateKey = getTodayDateKey();
+    const editionKey = `CHAMUYO_${dateKey}`;
+    let edition = await store.getNewsEdition(editionKey);
+
+    if (!edition) {
+      const generated = await generateChamuyoEdition({ dateKey, env });
+      edition = await store.saveNewsEdition({
+        editionKey,
+        gameType: 'chamuyo',
+        title: generated.title,
+        payload: { cards: generated.cards },
+        source: generated.source,
+      });
+    }
+
+    const cards = edition.payload?.cards || [];
+    const [myPlay, stats] = await Promise.all([
+      store.getUserChamuyoPlay(editionKey, user.telegram_id),
+      store.getChamuyoStats(editionKey, auth.chatInstance, cards),
+    ]);
+
+    return json({
+      ok: true,
+      editionKey,
+      dateKey,
+      source: edition.source,
+      cards,
+      myPlay,
+      stats,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/news/chamuyo/submit') {
+    const body = await readJsonBody(request);
+    const dateKey = getTodayDateKey();
+    const editionKey = `CHAMUYO_${dateKey}`;
+    const edition = await store.getNewsEdition(editionKey);
+    if (!edition) {
+      return json({ ok: false, error: 'Edición diaria no encontrada. Recargá el juego.' }, 404);
+    }
+
+    const cards = edition.payload?.cards || [];
+    const submitted = Array.isArray(body.answers) ? body.answers : [];
+    let score = 0;
+    let correctCount = 0;
+    const verifiedAnswers = [];
+
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      const sub = submitted[i] || {};
+      const guessedReal = typeof sub.guessedReal === 'boolean' ? sub.guessedReal : null;
+      const rem = Math.max(0, Math.min(10, Number(sub.timeRemaining || 0)));
+      const correct = guessedReal !== null && guessedReal === Boolean(c.isReal);
+      if (correct) {
+        correctCount += 1;
+        score += Math.round(500 + 500 * (rem / 10));
+      }
+      verifiedAnswers.push({ index: i, guessedReal, correct });
+    }
+
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Lector';
+    const profile = formatPublicProfile(user);
+    const existing = await store.getUserChamuyoPlay(editionKey, user.telegram_id);
+    let coinsAward = 0;
+
+    if (!existing) {
+      await store.saveChamuyoPlay({
+        edition_key: editionKey,
+        user_id: user.telegram_id,
+        player_name: playerName,
+        avatar_initial: safeInitial(playerName, 'L'),
+        score,
+        correct_count: correctCount,
+        total_cards: cards.length,
+        answers: verifiedAnswers,
+        chat_instance: body.chatInstance || auth.chatInstance || null,
+        is_pro: profile.isPro,
+        created_at: new Date().toISOString(),
+      });
+
+      coinsAward = Math.max(15, correctCount * 10);
+      const updated = await store.updateUser(user.telegram_id, {
+        coins: (user.coins ?? 50) + coinsAward,
+        xp: (user.xp || 0) + Math.max(25, Math.round(score / 45)),
+        daily_mission_date: dateKey,
+        daily_mission_trivia: true,
+      });
+      Object.assign(user, updated || {});
+    }
+
+    const stats = await store.getChamuyoStats(editionKey, body.chatInstance || auth.chatInstance, cards);
+    return json({
+      ok: true,
+      verified: { score, correctCount, totalCards: cards.length, answers: verifiedAnswers },
+      coinsAward,
+      alreadyPlayedBefore: Boolean(existing),
+      stats,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'GET' && path === '/api/news/mando/week') {
+    const weekKey = getIsoWeekKey();
+    const editionKey = `MANDO_${weekKey}`;
+    let edition = await store.getNewsEdition(editionKey);
+
+    if (!edition) {
+      const generated = await generateMandoEdition({ weekKey, env });
+      edition = await store.saveNewsEdition({
+        editionKey,
+        gameType: 'mando',
+        title: generated.themeTitle,
+        payload: generated,
+        source: generated.source,
+      });
+    }
+
+    const [myRun, leaderboard] = await Promise.all([
+      store.getUserMandoRun(editionKey, user.telegram_id),
+      store.getMandoLeaderboard(editionKey),
+    ]);
+
+    return json({
+      ok: true,
+      editionKey,
+      weekKey,
+      source: edition.source,
+      edition: edition.payload,
+      myRun,
+      leaderboard,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  if (method === 'POST' && path === '/api/news/mando/submit') {
+    const body = await readJsonBody(request);
+    const weekKey = getIsoWeekKey();
+    const editionKey = `MANDO_${weekKey}`;
+    const edition = await store.getNewsEdition(editionKey);
+    if (!edition) return json({ ok: false, error: 'Edición semanal no encontrada.' }, 404);
+
+    const cards = edition.payload?.cards || [];
+    const choices = Array.isArray(body.choices) ? body.choices : [];
+    const stats = { econ: 50, mood: 50, tech: 50, pop: 50 };
+    let survived = 0;
+    let fallenStat = null;
+
+    for (let i = 0; i < Math.min(cards.length, choices.length); i++) {
+      const card = cards[i];
+      const dir = choices[i] === 'right' ? 'right' : 'left';
+      const eff = dir === 'right' ? card.rightEffects : card.leftEffects;
+      stats.econ = Math.max(0, Math.min(100, stats.econ + Number(eff?.econ || 0)));
+      stats.mood = Math.max(0, Math.min(100, stats.mood + Number(eff?.mood || 0)));
+      stats.tech = Math.max(0, Math.min(100, stats.tech + Number(eff?.tech || 0)));
+      stats.pop = Math.max(0, Math.min(100, stats.pop + Number(eff?.pop || 0)));
+      survived = i + 1;
+
+      if (stats.econ <= 0) { fallenStat = 'econ'; break; }
+      if (stats.mood <= 0) { fallenStat = 'mood'; break; }
+      if (stats.tech <= 0) { fallenStat = 'tech'; break; }
+      if (stats.pop <= 0) { fallenStat = 'pop'; break; }
+    }
+
+    const playerName = safeSlice(body.playerName || user.first_name, 24) || 'Mandatario';
+    const avg = Math.round((stats.econ + stats.mood + stats.tech + stats.pop) / 4);
+    const grade = fallenStat
+      ? 'CAOS'
+      : avg >= 62
+        ? 'S'
+        : avg >= 52
+          ? 'A'
+          : avg >= 42
+            ? 'B'
+            : 'C';
+
+    // Generar portada de diario personalizada con su nombre real de Telegram
+    let headline = '';
+    if (fallenStat === 'econ') {
+      headline = `${playerName} vació las arcas en el turno ${survived}, pero la fiesta fue inolvidable`;
+    } else if (fallenStat === 'mood') {
+      headline = `Cacerolazo histórico: ${playerName} agotó la paciencia social en ${survived} decisiones`;
+    } else if (fallenStat === 'tech') {
+      headline = `${playerName} dejó al país sin Wi-Fi ni servidores en pleno turno ${survived}`;
+    } else if (fallenStat === 'pop') {
+      headline = `Caída récord en encuestas: ${playerName} gobernó ${survived} cartas contra la corriente`;
+    } else {
+      const bestKey = Object.entries(stats).sort((a, b) => b[1] - a[1])[0][0];
+      const worstKey = Object.entries(stats).sort((a, b) => a[1] - b[1])[0][0];
+      const winMap = {
+        econ: 'logró ordenar la economía',
+        mood: 'conquistó el buen humor de la calle',
+        tech: 'lideró la revolución tecnológica',
+        pop: 'rompió récords de popularidad',
+      };
+      const weakMap = {
+        econ: 'pero dejó la billetera temblando',
+        mood: 'pero hizo refunfuñar a medio país',
+        tech: 'pero dejó a varios barrios sin internet',
+        pop: 'pero dividió a las redes sociales',
+      };
+      headline =
+        bestKey === worstKey
+          ? `Gestión legendaria: ${playerName} superó las 6 crisis con equilibrio perfecto`
+          : `${playerName} ${winMap[bestKey]}, ${weakMap[worstKey]}`;
+    }
+
+    const existing = await store.getUserMandoRun(editionKey, user.telegram_id);
+    await store.saveMandoRun({
+      edition_key: editionKey,
+      user_id: user.telegram_id,
+      player_name: playerName,
+      avatar_initial: safeInitial(playerName, 'M'),
+      survived_cards: fallenStat ? survived - 1 : survived,
+      grade,
+      final_stats: stats,
+      newspaper_headline: headline,
+      chat_instance: body.chatInstance || auth.chatInstance || null,
+      created_at: new Date().toISOString(),
+    });
+
+    let coinsAward = 0;
+    if (!existing) {
+      coinsAward = fallenStat ? 20 : 65;
+      const updated = await store.updateUser(user.telegram_id, {
+        coins: (user.coins ?? 50) + coinsAward,
+        xp: (user.xp || 0) + (fallenStat ? 30 : 85),
+        daily_mission_date: getTodayDateKey(),
+        daily_mission_runner: true,
+      });
+      Object.assign(user, updated || {});
+    }
+
+    const leaderboard = await store.getMandoLeaderboard(editionKey);
+    return json({
+      ok: true,
+      survived: fallenStat ? survived - 1 : survived,
+      totalCards: cards.length,
+      fallenStat,
+      grade,
+      finalStats: stats,
+      headline,
+      coinsAward,
+      leaderboard,
+      profile: formatPublicProfile(user),
+    });
+  }
+
+  // Edición Ayer — 7 preguntas rápidas de actualidad con etiquetas de sección (reutiliza motor Trivia)
+  if (method === 'GET' && path === '/api/news/ayer') {
+    const dateKey = getTodayDateKey();
+    const roomCode = `AYER_${dateKey.replace(/-/g, '')}`;
+    let room = await store.getRoomByCode(roomCode);
+
+    if (!room) {
+      const generated = await generateEdicionAyerQuestions({ dateKey, env });
+      room = await store.createRoom({
+        code: roomCode,
+        topic: `Edición Ayer (${dateKey})`,
+        difficulty: 'normal',
+        mode: 'ayer',
+        questions: generated.questions,
+        creatorId: 'system',
+        creatorName: 'Redacción F3nix',
+        chatInstance: null,
+        isDaily: true,
+        dailyDate: dateKey,
+        source: generated.source,
+      });
+    }
+
+    const leaderboard = await store.getRoomLeaderboard(roomCode);
+    const myPreviousScore = await store.getUserRoomScore(roomCode, user.telegram_id);
+
+    return json({
+      ok: true,
+      room: {
+        code: room.code,
+        topic: room.topic,
+        difficulty: 'normal',
+        mode: 'ayer',
+        source: room.source,
+        creatorName: room.creator_name,
+        isDaily: true,
+        dailyDate: dateKey,
+        questions: room.questions,
+      },
+      leaderboard,
+      myPreviousScore,
       profile: formatPublicProfile(user),
     });
   }

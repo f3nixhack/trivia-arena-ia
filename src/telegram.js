@@ -85,8 +85,11 @@ export function parseInitialRoute() {
   }
   if (urlParams.get('app')) {
     const a = urlParams.get('app').toLowerCase();
-    if (['hub', 'trivia', 'runner', 'quorum', 'escudo'].includes(a)) {
+    if (['hub', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
       return { app: a, param: urlParams.get('code') || null };
+    }
+    if (a === 'ayer') {
+      return { app: 'trivia', param: '__AYER__' };
     }
   }
 
@@ -99,6 +102,9 @@ export function parseInitialRoute() {
       return { app: 'trivia', param: rawStart.slice(7).toUpperCase() };
     }
     if (lower === 'trivia') return { app: 'trivia', param: null };
+    if (lower === 'ayer' || lower.startsWith('ayer_')) return { app: 'trivia', param: '__AYER__' };
+    if (lower === 'chamuyo' || lower.startsWith('chamuyo_')) return { app: 'chamuyo', param: null };
+    if (lower === 'mando' || lower.startsWith('mando_')) return { app: 'mando', param: null };
     if (lower === 'runner' || lower.startsWith('runner_')) return { app: 'runner', param: null };
     if (lower.startsWith('quorum_')) {
       return { app: 'quorum', param: rawStart.slice(7).toUpperCase() };

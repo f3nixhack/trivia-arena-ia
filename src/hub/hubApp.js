@@ -46,12 +46,12 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                4 apps ligeras con un solo perfil, rankings grupales y F3nix Coins.
+                6 apps ligeras: juegos, noticias reales del día y utilidades para grupos.
               </p>
             </div>
-            <button type="button" data-launch="runner"
-              class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-tr from-pink-500 to-cyan-400 text-white font-display font-extrabold text-xs shadow-lg shadow-pink-500/25 active:scale-95 transition">
-              🌆 Probar<br/>Runner
+            <button type="button" data-launch="chamuyo"
+              class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-tr from-orange-500 to-rose-600 text-white font-display font-extrabold text-xs shadow-lg shadow-orange-500/25 active:scale-95 transition">
+              🗞️ Real o<br/>Chamuyo
             </button>
           </div>
         </div>
@@ -86,29 +86,27 @@ export function mountHubApp(container, ctx) {
           </div>
         </div>
 
-        <!-- Filtros rápidos -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            ${[
-              { id: 'all', label: 'Todas (4)' },
-              { id: 'game', label: '🎮 Juegos' },
-              { id: 'utility', label: '🛠️ Utilidades' },
-            ]
-              .map(
-                (f) => `
-              <button type="button" data-filter="${f.id}"
-                class="hub-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition ${
-                  filter === f.id
-                    ? 'bg-tg-primary/20 text-tg-primary border border-tg-primary/40'
-                    : 'glass-subtle text-slate-400 hover:text-white'
-                }">
-                ${f.label}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-          <span class="text-[10px] font-bold text-slate-500">Nv. ${p.level || 1}</span>
+        <!-- Filtros rápidos en grilla limpia (sin scroll) -->
+        <div class="grid grid-cols-4 gap-1.5">
+          ${[
+            { id: 'all', label: 'Todas (6)' },
+            { id: 'news', label: '🗞️ Diario' },
+            { id: 'game', label: '🎮 Juegos' },
+            { id: 'utility', label: '🛠️ Útiles' },
+          ]
+            .map(
+              (f) => `
+            <button type="button" data-filter="${f.id}"
+              class="hub-filter-btn py-1.5 px-1 rounded-xl text-[11px] font-extrabold text-center truncate transition ${
+                filter === f.id
+                  ? 'bg-tg-primary/20 text-tg-primary border border-tg-primary/40'
+                  : 'glass-subtle text-slate-400 hover:text-white'
+              }">
+              ${f.label}
+            </button>
+          `
+            )
+            .join('')}
         </div>
 
         <!-- Catálogo Bento de Apps -->

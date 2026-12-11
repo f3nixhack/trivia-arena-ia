@@ -122,21 +122,32 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
             </div>
           </div>
 
-          <!-- Reto Diario Global -->
-          <button id="tr-daily-btn" type="button"
-            class="glass-featured w-full text-left rounded-2xl p-3.5 transition hover:brightness-110 active:scale-[0.985] flex items-center justify-between gap-3 group">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-400/25 to-violet-500/30 border border-amber-400/35 flex items-center justify-center text-xl shrink-0">🏆</div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="font-display text-sm font-extrabold text-white tracking-tight">Reto Diario Global</span>
-                  <span id="tr-daily-badge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">HOY · GRATIS</span>
-                </div>
-                <p class="text-[11px] text-slate-300/90 truncate mt-0.5">Mismas 10 preguntas hoy · Sumá racha</p>
+          <!-- Reto Diario Global + Edición Ayer (Magazine Digital) -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="tr-daily-btn" type="button"
+              class="glass-featured text-left rounded-2xl p-3 transition hover:brightness-110 active:scale-[0.985] flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xl">🏆</span>
+                <span id="tr-daily-badge" class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">GRATIS</span>
               </div>
-            </div>
-            <div class="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0">→</div>
-          </button>
+              <div>
+                <p class="font-display text-xs font-extrabold text-white leading-tight">Reto Diario</p>
+                <p class="text-[10px] text-slate-300/85 mt-0.5 leading-tight">10 preg. globales · Racha</p>
+              </div>
+            </button>
+
+            <button id="tr-ayer-btn" type="button"
+              class="glass-tabloid text-left rounded-2xl p-3 transition hover:brightness-110 active:scale-[0.985] flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xl">📰</span>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/35">7 PREG.</span>
+              </div>
+              <div>
+                <p class="font-display text-xs font-extrabold text-white leading-tight">Edición Ayer</p>
+                <p class="text-[10px] text-orange-200/85 mt-0.5 leading-tight">Actualidad ⚽ 💻 🎬</p>
+              </div>
+            </button>
+          </div>
 
           <!-- Estudio de Nueva Partida -->
           <div class="glass-card rounded-2xl p-3.5 space-y-3.5">
@@ -247,8 +258,9 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
           <div id="tr-progress-dots" class="flex items-center gap-1"></div>
         </div>
 
-        <div class="glass-card rounded-2xl px-4 py-5 my-auto flex flex-col justify-center min-h-[112px] relative overflow-hidden">
+        <div class="glass-card rounded-2xl px-4 py-5 my-auto flex flex-col items-center justify-center gap-2 min-h-[112px] relative overflow-hidden">
           <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-tg-primary/50 to-transparent"></div>
+          <span id="tr-q-section" class="hidden text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/35"></span>
           <p id="tr-q-text" class="font-display text-[17px] sm:text-lg font-extrabold text-white leading-snug text-center tracking-tight">Cargando...</p>
         </div>
 
@@ -506,6 +518,30 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
     }
   }
 
+  async function handleAyer() {
+    soundEngine.play('click');
+    triggerHaptic('medium');
+    const playerName = getName();
+    showLoading('Edición Ayer', ['Leyendo titulares de Deportes, Tech y Cultura...', 'Armando 7 preguntas rápidas de actualidad...']);
+    try {
+      const res = await api.getEdicionAyer(playerName);
+      if (state.destroyed) return;
+      ctx.updateProfile(res.profile);
+      if (res.myPreviousScore) {
+        state.room = res.room;
+        state.realLeaderboard = res.leaderboard || [];
+        showPreviousResults(res.room, res.myPreviousScore, state.realLeaderboard);
+        ctx.showToast('Ya jugaste Edición Ayer hoy · Mirá el podio', '📰');
+        return;
+      }
+      startMatch(res.room, res.leaderboard || []);
+    } catch (err) {
+      clearTimers();
+      ctx.showToast(err.message, '⚠️');
+      showScreen('home');
+    }
+  }
+
   async function joinRoom(code, fromDeepLink = false) {
     const clean = String(code || '').trim().toUpperCase();
     if (clean.length < 4) {
@@ -692,6 +728,13 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
 
     const qData = state.room.questions[index];
     q('#tr-q-counter').textContent = `${index + 1}/${state.room.questions.length}`;
+    const secPill = q('#tr-q-section');
+    if (qData.section) {
+      secPill.textContent = qData.section;
+      secPill.classList.remove('hidden');
+    } else {
+      secPill.classList.add('hidden');
+    }
     q('#tr-q-text').textContent = qData.question;
     q('#tr-x2-badge').classList.add('hidden');
     q('#tr-feedback').textContent = 'Respondé rápido · Hasta 2 comodines por partida';
@@ -1074,6 +1117,7 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
   // Enlazar eventos
   q('#tr-powerups-pill').addEventListener('click', ctx.openShop);
   q('#tr-daily-btn').addEventListener('click', handleDaily);
+  q('#tr-ayer-btn').addEventListener('click', handleAyer);
   q('#tr-start-btn').addEventListener('click', handleCreate);
   q('#tr-join-btn').addEventListener('click', () => joinRoom(q('#tr-join-code').value));
 
@@ -1175,7 +1219,9 @@ export function mountTriviaApp(container, ctx, { initialRoomCode = null } = {}) 
   });
 
   syncProfileUI();
-  if (initialRoomCode) {
+  if (initialRoomCode === '__AYER__') {
+    handleAyer();
+  } else if (initialRoomCode) {
     joinRoom(initialRoomCode, true);
   }
 

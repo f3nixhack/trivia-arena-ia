@@ -136,6 +136,31 @@ export const api = {
     });
   },
 
+  // Juegos de Noticias Reales (¿Real o Chamuyo?, Al Mando 5 Min, Edición Ayer)
+  getChamuyoToday() {
+    return apiRequest('/api/news/chamuyo/today', { method: 'GET' });
+  },
+  submitChamuyo(payload) {
+    return apiRequest('/api/news/chamuyo/submit', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+  getMandoWeek() {
+    return apiRequest('/api/news/mando/week', { method: 'GET' });
+  },
+  submitMando(payload) {
+    return apiRequest('/api/news/mando/submit', {
+      method: 'POST',
+      customName: payload.playerName || '',
+      body: payload,
+    });
+  },
+  getEdicionAyer(playerName = '') {
+    return apiRequest('/api/news/ayer', { method: 'GET', customName: playerName });
+  },
+
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType) {
     return apiRequest('/api/rewards/ad', { method: 'POST', body: { rewardType } });

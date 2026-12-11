@@ -64,6 +64,72 @@ body[data-app="escudo"].arena-backdrop {
     radial-gradient(500px circle at 90% 95%, rgba(16, 185, 129, 0.1), transparent 58%);
 }
 
+body[data-app="chamuyo"].arena-backdrop {
+  background-color: #14100C;
+  background-image:
+    radial-gradient(600px circle at 15% -5%, rgba(234, 88, 12, 0.18), transparent 56%),
+    radial-gradient(560px circle at 88% 95%, rgba(220, 38, 38, 0.14), transparent 58%);
+}
+
+body[data-app="mando"].arena-backdrop {
+  background-color: #111019;
+  background-image:
+    radial-gradient(580px circle at 20% 0%, rgba(245, 158, 11, 0.17), transparent 56%),
+    radial-gradient(560px circle at 85% 90%, rgba(139, 92, 246, 0.16), transparent 58%);
+}
+
+/* Tipografía editorial de imprenta */
+.font-serif-press {
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+}
+
+/* Papel de diario Pop / Tabloide clásico (ligero, 0 imágenes) */
+.newsprint-card {
+  background-color: #F4ECD8;
+  background-image:
+    radial-gradient(rgba(20, 18, 16, 0.05) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 252, 244, 0.7) 0%, rgba(234, 222, 196, 0.65) 100%);
+  background-size: 12px 12px, 100% 100%;
+  color: #181410;
+  border: 2px solid #2A231B;
+  box-shadow:
+    0 18px 36px -14px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.glass-tabloid {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.22) 0%, rgba(26, 20, 14, 0.92) 55%, rgba(220, 38, 38, 0.16) 100%);
+  border: 1px solid rgba(251, 146, 60, 0.38);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-comic {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(21, 18, 32, 0.92) 55%, rgba(139, 92, 246, 0.2) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Viñeta Editorial / Cómic Minimalista de alto contraste */
+.comic-card {
+  background: linear-gradient(180deg, #1E1B2E 0%, #141222 100%);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 10px 10px;
+  border: 2px solid rgba(251, 191, 36, 0.45);
+  box-shadow:
+    6px 6px 0 0 rgba(245, 158, 11, 0.22),
+    0 18px 36px -12px rgba(0, 0, 0, 0.75);
+}
+
+@keyframes stampSlam {
+  0% { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+  65% { opacity: 1; transform: scale(0.92) rotate(-10deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-11deg); }
+}
+
+.ink-stamp {
+  animation: stampSlam 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Superficies Glassmorphism ligeras */
 .glass-card {
   background: linear-gradient(180deg, rgba(21, 31, 54, 0.78) 0%, rgba(14, 21, 38, 0.88) 100%);

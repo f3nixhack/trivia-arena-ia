@@ -1,5 +1,5 @@
 /**
- * Registro declarativo de apps de F3nix Hub.
+ * Registro declarativo de las 6 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
@@ -8,14 +8,42 @@ export const HUB_APPS = [
     name: 'Trivia Arena IA',
     shortName: 'Trivia IA',
     category: 'game',
-    categoryLabel: 'Juego · IA',
+    categoryLabel: 'Juego · Actualidad',
     icon: '⚡',
-    badge: '🔥 Más jugado',
+    badge: '🔥 + Edición Ayer',
     badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/35',
     cardClass: 'glass-featured',
     accentGrad: 'from-tg-primary to-tg-accent',
     themeHex: '#070B14',
-    tagline: '10 preguntas creadas por IA sobre cualquier tema + podio real en grupos.',
+    tagline: 'Temas libres con IA + nuevo desafío diario "Edición Ayer" de 7 preguntas.',
+  },
+  {
+    id: 'chamuyo',
+    name: '¿Real o Chamuyo?',
+    shortName: 'Chamuyo',
+    category: 'news',
+    categoryLabel: 'Noticias · Diario',
+    icon: '🗞️',
+    badge: '🆕 Noticias',
+    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-400/40',
+    cardClass: 'glass-tabloid',
+    accentGrad: 'from-orange-500 to-rose-600',
+    themeHex: '#14100C',
+    tagline: '5 noticias reales + 5 inventadas cada día. Deslizá en 10s y mirá en cuál cayó tu grupo.',
+  },
+  {
+    id: 'mando',
+    name: 'Al Mando 5 Min',
+    shortName: 'Al Mando',
+    category: 'news',
+    categoryLabel: 'Crisis · Semanal',
+    icon: '🏛️',
+    badge: '🆕 Cómic',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+    cardClass: 'glass-comic',
+    accentGrad: 'from-amber-400 to-violet-500',
+    themeHex: '#111019',
+    tagline: 'Simulador de crisis estilo Reigns con noticias reales y portada de diario con tu nombre.',
   },
   {
     id: 'runner',
@@ -24,7 +52,7 @@ export const HUB_APPS = [
     category: 'game',
     categoryLabel: 'Arcade · 60fps',
     icon: '🌆',
-    badge: '🆕 Nuevo',
+    badge: '👻 Fantasmas',
     badgeClass: 'bg-pink-500/20 text-pink-300 border-pink-400/35',
     cardClass: 'glass-synth',
     accentGrad: 'from-pink-500 to-cyan-400',
