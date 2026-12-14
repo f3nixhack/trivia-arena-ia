@@ -9,7 +9,13 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
-import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import {
+  attachDoubleRewardButton,
+  renderProBannerHtml,
+  bindShopTriggers,
+  showQuickCoinsPrompt,
+  renderLeaderboardScopeToggleHtml,
+} from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const W = 360;
@@ -35,9 +41,12 @@ export function mountPhoenixApp(container, ctx) {
   let dayKey = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   let ships = DEFAULT_SHIPS;
   let leaderboard = [];
+  let groupLeaderboard = [];
+  let hasGroup = Boolean(ctx.state.tgCtx?.chatInstance);
+  let lbScope = 'global';
   let myBestScore = 0;
 
-  let phase = 'ready'; // ready | playing | gameover
+  let phase = 'ready'; // ready | playing | paused | gameover
   let rafId = null;
   let lastTs = 0;
   let unmounted = false;
@@ -110,15 +119,37 @@ export function mountPhoenixApp(container, ctx) {
             <span id="ph-shield-hud" class="hidden text-[10px] px-1.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">🛡️</span>
           </div>
         </div>
-        <div class="text-right shrink-0">
-          <p id="ph-score-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">0</p>
-          <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="ph-best-hud">0</span></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <p id="ph-score-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">0</p>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="ph-best-hud">0</span></p>
+          </div>
+          <button id="ph-pause-btn" type="button" aria-label="Pausar"
+            class="hidden w-8 h-8 rounded-xl glass-subtle text-white text-xs font-black flex items-center justify-center active:scale-90 transition">
+            ⏸
+          </button>
         </div>
       </div>
 
       <!-- Canvas Bullet-Heaven 60fps -->
       <div class="relative rounded-2xl overflow-hidden border border-indigo-400/40 shadow-2xl bg-[#04040E] select-none touch-none">
         <canvas id="ph-canvas" class="w-full block aspect-[3/4]"></canvas>
+
+        <!-- Overlay Pausa -->
+        <div id="ph-overlay-pause" class="hidden absolute inset-0 bg-black/78 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center space-y-3 z-20">
+          <p class="text-2xl">⏸️</p>
+          <h3 class="font-display text-xl font-black text-white">MISIÓN EN PAUSA</h3>
+          <div class="grid grid-cols-2 gap-2 w-full max-w-[240px]">
+            <button id="ph-resume-btn" type="button"
+              class="btn-hero-phoenix py-2.5 px-3 rounded-xl text-white font-display font-extrabold text-xs active:scale-95 transition">
+              ▶ Seguir
+            </button>
+            <button id="ph-restart-pause-btn" type="button"
+              class="py-2.5 px-3 rounded-xl glass-subtle text-white font-bold text-xs active:scale-95 transition">
+              🔄 Reiniciar
+            </button>
+          </div>
+        </div>
 
         <!-- Barra de Vida del Jefe -->
         <div id="ph-boss-bar-wrap" class="hidden absolute top-2.5 left-3 right-3 bg-slate-950/85 border border-rose-400/50 rounded-xl px-2.5 py-1.5 space-y-1">
@@ -202,9 +233,12 @@ export function mountPhoenixApp(container, ctx) {
 
       <!-- Ranking Diario -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Pilotos Hoy</h3>
-          <span id="ph-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Pilotos Hoy</h3>
+            <span id="ph-day-label" class="text-[9px] text-slate-400 font-bold">${dayKey}</span>
+          </div>
+          <div id="ph-lb-scope"></div>
         </div>
         <div id="ph-board-list" class="space-y-1"></div>
       </div>
@@ -213,7 +247,7 @@ export function mountPhoenixApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Solar Fénix PRO · Triple Disparo Base',
-              perk: 'Desbloqueá todas las naves del hangar y jugá sin anuncios en las 12 apps.',
+              perk: 'Desbloqueá todas las naves del hangar y jugá sin anuncios en las 13 apps.',
             })
           : ''
       }
@@ -332,7 +366,23 @@ export function mountPhoenixApp(container, ctx) {
     phase = 'playing';
     q('#ph-overlay-ready').classList.add('hidden');
     q('#ph-overlay-over').classList.add('hidden');
+    q('#ph-overlay-pause').classList.add('hidden');
+    q('#ph-pause-btn').classList.remove('hidden');
+    q('#ph-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+  }
+
+  function setPaused(nextPaused) {
+    if (nextPaused && phase === 'playing') {
+      phase = 'paused';
+      q('#ph-overlay-pause').classList.remove('hidden');
+      q('#ph-pause-btn').textContent = '▶';
+    } else if (!nextPaused && phase === 'paused') {
+      phase = 'playing';
+      q('#ph-overlay-pause').classList.add('hidden');
+      q('#ph-pause-btn').textContent = '⏸';
+      lastTs = performance.now();
+    }
   }
 
   function triggerEmpBomb() {
@@ -400,6 +450,8 @@ export function mountPhoenixApp(container, ctx) {
 
   function endMission() {
     phase = 'gameover';
+    q('#ph-pause-btn').classList.add('hidden');
+    q('#ph-overlay-pause').classList.add('hidden');
     const finalScore = Math.round(score);
     q('#ph-over-score').textContent = formatNum(finalScore);
     q('#ph-over-meta').textContent = `Oleada ${wave} · ${bossesDefeated} jefe(s) · guardando...`;
@@ -420,6 +472,8 @@ export function mountPhoenixApp(container, ctx) {
         if (unmounted) return;
         if (res.profile) ctx.updateProfile(res.profile);
         if (res.leaderboard) leaderboard = res.leaderboard;
+        if (res.groupLeaderboard) groupLeaderboard = res.groupLeaderboard;
+        if (typeof res.hasGroup === 'boolean') hasGroup = res.hasGroup;
         if (finalScore > myBestScore) {
           myBestScore = finalScore;
           q('#ph-best-hud').textContent = formatNum(myBestScore);
@@ -450,6 +504,8 @@ export function mountPhoenixApp(container, ctx) {
       eBullets = [];
       phase = 'playing';
       q('#ph-overlay-over').classList.add('hidden');
+      q('#ph-pause-btn').classList.remove('hidden');
+      q('#ph-pause-btn').textContent = '⏸';
       triggerEmpBomb();
       lastTs = performance.now();
     } catch (err) {
@@ -512,6 +568,7 @@ export function mountPhoenixApp(container, ctx) {
   }
 
   function update(dt) {
+    if (phase === 'paused') return;
     // Estrellas 3 capas siempre activas
     stars.forEach((s) => {
       s.y += s.speed * (phase === 'playing' ? 1.45 : 0.6) * dt;
@@ -1092,26 +1149,54 @@ export function mountPhoenixApp(container, ctx) {
     grid.querySelectorAll('[data-ph-ship]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const shipObj = ships.find((s) => s.id === btn.dataset.phShip);
         try {
           const res = await api.selectArcadeSkin('phoenix', btn.dataset.phShip);
           if (res.profile) ctx.updateProfile(res.profile);
           ctx.showToast(res.message || 'Nave equipada', '🚀');
           renderHangar();
         } catch (err) {
-          ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          if (shipObj && shipObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: shipObj.name,
+              priceCoins: shipObj.priceCoins,
+              onCoinsAdded: () => renderHangar(),
+            });
+          } else {
+            ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          }
         }
       });
     });
   }
 
   function renderLeaderboard() {
+    const scopeBox = q('#ph-lb-scope');
+    if (scopeBox) {
+      scopeBox.innerHTML = renderLeaderboardScopeToggleHtml(lbScope);
+      scopeBox.querySelectorAll('[data-lb-scope]').forEach((b) => {
+        b.addEventListener('click', () => {
+          soundEngine.play('click');
+          lbScope = b.dataset.lbScope;
+          renderLeaderboard();
+        });
+      });
+    }
     const list = q('#ph-board-list');
     if (!list) return;
-    if (!leaderboard.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primer piloto en subir al ranking galáctico hoy.</p>';
+    const rows = lbScope === 'group' ? groupLeaderboard : leaderboard;
+    if (!rows.length) {
+      list.innerHTML =
+        lbScope === 'group'
+          ? `<p class="text-[11px] text-slate-400 text-center py-2">${
+              hasGroup
+                ? 'Nadie de tu grupo despegó hoy todavía. ¡Sé el primero!'
+                : 'Abrí Phoenix 88 desde un grupo de Telegram para competir contra tus amigos.'
+            }</p>`
+          : '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primer piloto en subir al ranking galáctico hoy.</p>';
       return;
     }
-    list.innerHTML = leaderboard
+    list.innerHTML = rows
       .slice(0, 6)
       .map(
         (r, i) => `
@@ -1155,6 +1240,13 @@ export function mountPhoenixApp(container, ctx) {
       e.preventDefault();
       triggerEmpBomb();
     }
+    if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (phase === 'playing' || phase === 'paused')) {
+      e.preventDefault();
+      setPaused(phase === 'playing');
+    }
+  };
+  const onVisChange = () => {
+    if (document.hidden && phase === 'playing') setPaused(true);
   };
   const onKeyUp = (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
@@ -1164,9 +1256,13 @@ export function mountPhoenixApp(container, ctx) {
   };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  document.addEventListener('visibilitychange', onVisChange);
 
   q('#ph-start-btn').addEventListener('click', startMission);
   q('#ph-retry-btn').addEventListener('click', startMission);
+  q('#ph-pause-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(phase === 'playing'); });
+  q('#ph-resume-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(false); });
+  q('#ph-restart-pause-btn').addEventListener('click', startMission);
   q('#ph-emp-btn').addEventListener('click', triggerEmpBomb);
   q('#ph-revive-btn').addEventListener('click', handleRevive);
   q('#ph-share-btn').addEventListener('click', async () => {
@@ -1185,12 +1281,14 @@ export function mountPhoenixApp(container, ctx) {
   renderHangar();
   renderLeaderboard();
   api
-    .getArcadeToday('phoenix')
+    .getArcadeToday('phoenix', ctx.state.tgCtx?.chatInstance)
     .then((res) => {
       if (unmounted) return;
       dayKey = res.dayKey || dayKey;
       if (Array.isArray(res.catalog) && res.catalog.length) ships = res.catalog;
       leaderboard = res.leaderboard || [];
+      groupLeaderboard = res.groupLeaderboard || [];
+      hasGroup = Boolean(res.hasGroup || ctx.state.tgCtx?.chatInstance);
       myBestScore = res.myBest?.score || 0;
       q('#ph-best-hud').textContent = formatNum(myBestScore);
       q('#ph-day-label').textContent = dayKey;
@@ -1210,6 +1308,7 @@ export function mountPhoenixApp(container, ctx) {
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('visibilitychange', onVisChange);
     },
   };
 }

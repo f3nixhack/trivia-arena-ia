@@ -9,7 +9,13 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
-import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import {
+  attachDoubleRewardButton,
+  renderProBannerHtml,
+  bindShopTriggers,
+  showQuickCoinsPrompt,
+  renderLeaderboardScopeToggleHtml,
+} from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const COLS = 19;
@@ -142,9 +148,12 @@ export function mountMazeApp(container, ctx) {
   let mazeTemplate = MAZES[hashDay(dayKey, MAZES.length)];
   let skins = DEFAULT_SKINS;
   let leaderboard = [];
+  let groupLeaderboard = [];
+  let hasGroup = Boolean(ctx.state.tgCtx?.chatInstance);
+  let lbScope = 'global';
   let myBestScore = 0;
 
-  let phase = 'ready'; // ready | playing | gameover
+  let phase = 'ready'; // ready | playing | paused | gameover
   let rafId = null;
   let lastTs = 0;
   let unmounted = false;
@@ -287,15 +296,37 @@ export function mountMazeApp(container, ctx) {
             <span id="mz-power-hud" class="hidden text-[10px] px-1.5 py-0.2 rounded bg-sky-400 text-slate-950 font-black">⚡ SOBRECARGA</span>
           </div>
         </div>
-        <div class="text-right shrink-0">
-          <p id="mz-score-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">0</p>
-          <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="mz-best-hud">0</span></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <p id="mz-score-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">0</p>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="mz-best-hud">0</span></p>
+          </div>
+          <button id="mz-pause-btn" type="button" aria-label="Pausar"
+            class="hidden w-8 h-8 rounded-xl glass-subtle text-white text-xs font-black flex items-center justify-center active:scale-90 transition">
+            ⏸
+          </button>
         </div>
       </div>
 
       <!-- Canvas Laberinto Neón -->
       <div class="relative rounded-2xl overflow-hidden border border-cyan-400/40 shadow-2xl bg-[#03050C] select-none touch-none">
         <canvas id="mz-canvas" class="w-full block aspect-[361/399]"></canvas>
+
+        <!-- Overlay Pausa -->
+        <div id="mz-overlay-pause" class="hidden absolute inset-0 bg-black/78 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center space-y-3 z-10">
+          <p class="text-2xl">⏸️</p>
+          <h3 class="font-display text-xl font-black text-white">PARTIDA EN PAUSA</h3>
+          <div class="grid grid-cols-2 gap-2 w-full max-w-[240px]">
+            <button id="mz-resume-btn" type="button"
+              class="btn-hero-maze py-2.5 px-3 rounded-xl text-slate-950 font-display font-black text-xs active:scale-95 transition">
+              ▶ Seguir
+            </button>
+            <button id="mz-restart-pause-btn" type="button"
+              class="py-2.5 px-3 rounded-xl glass-subtle text-white font-bold text-xs active:scale-95 transition">
+              🔄 Reiniciar
+            </button>
+          </div>
+        </div>
 
         <!-- Overlay Inicio -->
         <div id="mz-overlay-ready" class="absolute inset-0 bg-black/68 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center space-y-3">
@@ -369,9 +400,12 @@ export function mountMazeApp(container, ctx) {
 
       <!-- Ranking Diario -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Laberinto Hoy</h3>
-          <span id="mz-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Laberinto Hoy</h3>
+            <span id="mz-day-label" class="text-[9px] text-slate-400 font-bold">${dayKey}</span>
+          </div>
+          <div id="mz-lb-scope"></div>
         </div>
         <div id="mz-board-list" class="space-y-1"></div>
       </div>
@@ -449,12 +483,30 @@ export function mountMazeApp(container, ctx) {
     phase = 'playing';
     q('#mz-overlay-ready').classList.add('hidden');
     q('#mz-overlay-over').classList.add('hidden');
+    q('#mz-overlay-pause').classList.add('hidden');
+    q('#mz-pause-btn').classList.remove('hidden');
+    q('#mz-pause-btn').textContent = '⏸';
     syncHud();
     lastTs = performance.now();
   }
 
+  function setPaused(nextPaused) {
+    if (nextPaused && phase === 'playing') {
+      phase = 'paused';
+      q('#mz-overlay-pause').classList.remove('hidden');
+      q('#mz-pause-btn').textContent = '▶';
+    } else if (!nextPaused && phase === 'paused') {
+      phase = 'playing';
+      q('#mz-overlay-pause').classList.add('hidden');
+      q('#mz-pause-btn').textContent = '⏸';
+      lastTs = performance.now();
+    }
+  }
+
   function endGame() {
     phase = 'gameover';
+    q('#mz-pause-btn').classList.add('hidden');
+    q('#mz-overlay-pause').classList.add('hidden');
     soundEngine.play('crash');
     triggerHaptic('error');
     q('#mz-over-score').textContent = formatNum(score);
@@ -476,6 +528,8 @@ export function mountMazeApp(container, ctx) {
         if (unmounted) return;
         if (res.profile) ctx.updateProfile(res.profile);
         if (res.leaderboard) leaderboard = res.leaderboard;
+        if (res.groupLeaderboard) groupLeaderboard = res.groupLeaderboard;
+        if (typeof res.hasGroup === 'boolean') hasGroup = res.hasGroup;
         if (score > myBestScore) {
           myBestScore = score;
           q('#mz-best-hud').textContent = formatNum(myBestScore);
@@ -509,6 +563,8 @@ export function mountMazeApp(container, ctx) {
       });
       phase = 'playing';
       q('#mz-overlay-over').classList.add('hidden');
+      q('#mz-pause-btn').classList.remove('hidden');
+      q('#mz-pause-btn').textContent = '⏸';
       soundEngine.play('powerup');
       addFloat(runner.x, runner.y - 0.6, '⚡ SUPER-PASTILLA!', '#FACC15');
       syncHud();
@@ -1046,26 +1102,54 @@ export function mountMazeApp(container, ctx) {
     gridEl.querySelectorAll('[data-mz-skin]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const skinObj = skins.find((s) => s.id === btn.dataset.mzSkin);
         try {
           const res = await api.selectArcadeSkin('maze', btn.dataset.mzSkin);
           if (res.profile) ctx.updateProfile(res.profile);
           ctx.showToast(res.message || 'Skin equipada', '👻');
           renderSkins();
         } catch (err) {
-          ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          if (skinObj && skinObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: skinObj.name,
+              priceCoins: skinObj.priceCoins,
+              onCoinsAdded: () => renderSkins(),
+            });
+          } else {
+            ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          }
         }
       });
     });
   }
 
   function renderLeaderboard() {
+    const scopeBox = q('#mz-lb-scope');
+    if (scopeBox) {
+      scopeBox.innerHTML = renderLeaderboardScopeToggleHtml(lbScope);
+      scopeBox.querySelectorAll('[data-lb-scope]').forEach((b) => {
+        b.addEventListener('click', () => {
+          soundEngine.play('click');
+          lbScope = b.dataset.lbScope;
+          renderLeaderboard();
+        });
+      });
+    }
     const list = q('#mz-board-list');
     if (!list) return;
-    if (!leaderboard.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primero en conquistar el laberinto diario.</p>';
+    const rows = lbScope === 'group' ? groupLeaderboard : leaderboard;
+    if (!rows.length) {
+      list.innerHTML =
+        lbScope === 'group'
+          ? `<p class="text-[11px] text-slate-400 text-center py-2">${
+              hasGroup
+                ? 'Todavía nadie de tu grupo jugó hoy. ¡Marcá el primer puntaje!'
+                : 'Abrí Cyber Maze desde un grupo de Telegram para ver el ranking de tus amigos.'
+            }</p>`
+          : '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primero en conquistar el laberinto diario.</p>';
       return;
     }
-    list.innerHTML = leaderboard
+    list.innerHTML = rows
       .slice(0, 6)
       .map(
         (r, i) => `
@@ -1111,11 +1195,22 @@ export function mountMazeApp(container, ctx) {
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { if (phase === 'playing') e.preventDefault(); queueDir('up'); }
     if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { if (phase === 'playing') e.preventDefault(); queueDir('down'); }
     if (e.key === ' ' && phase === 'playing') { e.preventDefault(); triggerDash(); }
+    if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (phase === 'playing' || phase === 'paused')) {
+      e.preventDefault();
+      setPaused(phase === 'playing');
+    }
+  };
+  const onVisChange = () => {
+    if (document.hidden && phase === 'playing') setPaused(true);
   };
   window.addEventListener('keydown', onKeyDown);
+  document.addEventListener('visibilitychange', onVisChange);
 
   q('#mz-start-btn').addEventListener('click', startGame);
   q('#mz-retry-btn').addEventListener('click', startGame);
+  q('#mz-pause-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(phase === 'playing'); });
+  q('#mz-resume-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(false); });
+  q('#mz-restart-pause-btn').addEventListener('click', startGame);
   q('#mz-dash-btn').addEventListener('click', triggerDash);
   q('#mz-revive-btn').addEventListener('click', handleRevive);
   q('#mz-share-btn').addEventListener('click', async () => {
@@ -1135,7 +1230,7 @@ export function mountMazeApp(container, ctx) {
   renderSkins();
   renderLeaderboard();
   api
-    .getArcadeToday('maze')
+    .getArcadeToday('maze', ctx.state.tgCtx?.chatInstance)
     .then((res) => {
       if (unmounted) return;
       if (res.dayKey && res.dayKey !== dayKey) {
@@ -1145,6 +1240,8 @@ export function mountMazeApp(container, ctx) {
       }
       if (Array.isArray(res.catalog) && res.catalog.length) skins = res.catalog;
       leaderboard = res.leaderboard || [];
+      groupLeaderboard = res.groupLeaderboard || [];
+      hasGroup = Boolean(res.hasGroup || ctx.state.tgCtx?.chatInstance);
       myBestScore = res.myBest?.score || 0;
       q('#mz-best-hud').textContent = formatNum(myBestScore);
       q('#mz-day-label').textContent = dayKey;
@@ -1164,6 +1261,7 @@ export function mountMazeApp(container, ctx) {
       unmounted = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('visibilitychange', onVisChange);
     },
   };
 }

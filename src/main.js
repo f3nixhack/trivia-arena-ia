@@ -4,6 +4,7 @@
  */
 import { soundEngine } from './audio.js';
 import { api } from './apiClient.js';
+import { launchConfetti } from './confetti.js';
 import { HUB_APPS, getAppMeta } from './hub/registry.js';
 import { escapeHTML, formatNum } from './core/utils.js';
 import { radioEngine, countryFlag } from './core/radioEngine.js';
@@ -75,6 +76,24 @@ function setPlayerName(name) {
   localStorage.setItem('trivia_player_name', clean);
 }
 
+function getRecentApps() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('f3nix_recent_apps') || '[]');
+    return Array.isArray(raw) ? raw.filter((id) => Boolean(getAppMeta(id))).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentApp(appId) {
+  if (!appId || appId === 'hub' || !getAppMeta(appId)) return;
+  try {
+    const prev = getRecentApps().filter((id) => id !== appId);
+    const next = [appId, ...prev].slice(0, 5);
+    localStorage.setItem('f3nix_recent_apps', JSON.stringify(next));
+  } catch {}
+}
+
 function updateHeaderUI() {
   const meta = getAppMeta(appState.currentAppId);
   if (meta) {
@@ -103,8 +122,8 @@ function updateHeaderUI() {
   const p = appState.profile;
   if (p) {
     $('header-coins-label').textContent = p.isPro ? `${formatNum(p.coins)} · PRO` : formatNum(p.coins);
-    const adsLeft = Math.max(0, (p.maxDailyAds || 6) - (p.adsWatchedToday || 0));
-    $('shop-ads-left').textContent = `${adsLeft}/${p.maxDailyAds || 6} hoy`;
+    const adsLeft = Math.max(0, (p.maxDailyAds || 10) - (p.adsWatchedToday || 0));
+    $('shop-ads-left').textContent = `${adsLeft}/${p.maxDailyAds || 10} hoy`;
   }
 }
 
@@ -195,6 +214,7 @@ const sharedCtx = {
   openShop: openShopModal,
   openSwitcher: openSwitcherModal,
   watchRewardedAd: watchRewardedAdFlow,
+  getRecentApps,
   openApp: (appId, param = null) => openApp(appId, param),
   refreshBootstrap: async () => {
     const res = await api.bootstrap(getPlayerName(), appState.tgCtx?.chatInstance);
@@ -217,6 +237,7 @@ async function openApp(appId, param = null) {
   soundEngine.stopEngineSound();
   appState.activeInstance = null;
   appState.currentAppId = valid;
+  if (valid !== 'hub') recordRecentApp(valid);
   updateHeaderUI();
 
   const viewport = $('app-viewport');
@@ -340,13 +361,14 @@ function renderShopCatalog() {
 
   container.innerHTML = items
     .map((item) => {
-      const isProCard = item.id === 'arena_pro_30d';
+      const isProCard = item.id === 'arena_pro_30d' || item.id === 'arena_pro_7d';
+      const badgeText = item.id === 'arena_pro_7d' ? '🔥 POPULAR' : item.id === 'arena_pro_30d' ? 'PRO · MEJOR VALOR' : '';
       return `
       <div class="p-3.5 rounded-2xl ${isProCard ? 'glass-featured border-amber-400/45' : 'glass-subtle'} flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <p class="text-xs font-extrabold text-white">${escapeHTML(item.title)}</p>
-            ${isProCard ? '<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">PRO</span>' : ''}
+            ${badgeText ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">${badgeText}</span>` : ''}
           </div>
           <p class="text-[11px] text-slate-300/80 mt-0.5 leading-snug">${escapeHTML(item.description)}</p>
         </div>
@@ -525,9 +547,33 @@ async function boot() {
   bindShellEvents();
   updateHeaderUI();
 
+  if (appState.tgCtx.refCode) {
+    try {
+      sessionStorage.setItem('f3nix_pending_ref', appState.tgCtx.refCode);
+    } catch {}
+  }
+  const pendingRef = (() => {
+    try {
+      return appState.tgCtx.refCode || sessionStorage.getItem('f3nix_pending_ref') || null;
+    } catch {
+      return appState.tgCtx.refCode || null;
+    }
+  })();
+
   try {
-    const res = await api.bootstrap(appState.playerName, appState.tgCtx.chatInstance);
+    const res = await api.bootstrap(appState.playerName, appState.tgCtx.chatInstance, pendingRef);
     applyBootstrap(res);
+    try {
+      sessionStorage.removeItem('f3nix_pending_ref');
+    } catch {}
+    if (res.referralReward) {
+      soundEngine.play('finish');
+      launchConfetti({ particleCount: 45 });
+      showToast(
+        `¡Bienvenido! +${res.referralReward.coins} ⚡ Coins por la invitación de ${res.referralReward.referrerName}`,
+        '🎁'
+      );
+    }
   } catch (err) {
     console.error('Bootstrap error:', err);
     showToast(err.message || 'No se pudo conectar al servidor.', '⚠️');

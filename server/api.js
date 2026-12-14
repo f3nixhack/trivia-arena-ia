@@ -27,6 +27,8 @@ import {
   formatPublicProfile,
   generateRoomCode,
   getTodayDateKey,
+  getYesterdayDateKey,
+  CHECKIN_REWARDS,
   MAX_DAILY_ADS,
   RUNNER_SKINS,
   TURBO_CARS,
@@ -43,6 +45,12 @@ export const STARS_CATALOG = {
     description: '+2 Trivias IA hoy, +5 análisis en Escudo Chat y +100 F3nix Coins ⚡.',
     stars: 15,
   },
+  arena_pro_7d: {
+    id: 'arena_pro_7d',
+    title: 'Pase F3nix PRO (7 días)',
+    description: 'Probá PRO 1 semana: cero anuncios, Trivias IA, Escudo, Kimonos, naves y autos + 150 Coins ⚡.',
+    stars: 35,
+  },
   powerup_pack: {
     id: 'powerup_pack',
     title: 'Pack Energía F3nix',
@@ -52,7 +60,7 @@ export const STARS_CATALOG = {
   vip_coins_pack: {
     id: 'vip_coins_pack',
     title: 'Cofre VIP · 1.000 F3nix Coins',
-    description: 'Desbloqueá todas las skins neón de Roof Runner y extras en todo el Hub.',
+    description: 'Desbloqueá skins, autos, naves y kimonos en las 13 apps del Hub.',
     stars: 50,
   },
   arena_pro_30d: {
@@ -225,6 +233,21 @@ async function applyProductToUser(store, user, productId) {
       coins: (user.coins ?? 50) + 1000,
     });
   }
+  if (productId === 'arena_pro_7d') {
+    const baseMs =
+      user.pro_until && new Date(user.pro_until).getTime() > Date.now()
+        ? new Date(user.pro_until).getTime()
+        : Date.now();
+    const proUntil = new Date(baseMs + 7 * 86400 * 1000).toISOString();
+    return store.updateUser(user.telegram_id, {
+      pro_until: proUntil,
+      title_badge: 'F3nix PRO',
+      coins: (user.coins ?? 50) + 150,
+      powerup_5050: Math.max((user.powerup_5050 || 0) + 2, 3),
+      powerup_time: Math.max((user.powerup_time || 0) + 2, 3),
+      powerup_x2: Math.max((user.powerup_x2 || 0) + 1, 2),
+    });
+  }
   if (productId === 'arena_pro_30d') {
     const baseMs =
       user.pro_until && new Date(user.pro_until).getTime() > Date.now()
@@ -365,16 +388,20 @@ async function routeApiRequest(request, env = {}) {
     const msg = update.message;
     const msgText = String(msg?.text || msg?.caption || '').trim();
 
-    // C. Comando /start -> abrir F3nix Hub
+    // C. Comando /start -> abrir F3nix Hub con accesos rápidos
     if (msg && msgText.startsWith('/start')) {
-      const botUser = env.TELEGRAM_BOT_USERNAME || '';
+      const botUser = env.TELEGRAM_BOT_USERNAME || 'F3nixBot';
       const shortName = env.TELEGRAM_APP_SHORT_NAME || 'jugar';
       const isPrivate = msg.chat?.type === 'private';
-      const launchButton = isPrivate
-        ? { text: '🚀 Abrir F3nix Hub', web_app: { url: url.origin } }
-        : botUser
-          ? { text: '🚀 Abrir F3nix Hub', url: `https://t.me/${botUser}/${shortName}` }
-          : null;
+      const mkBtn = (text, startParam, webPath) =>
+        isPrivate
+          ? { text, web_app: { url: webPath ? `${url.origin}${webPath}` : url.origin } }
+          : {
+              text,
+              url: startParam
+                ? `https://t.me/${botUser}/${shortName}?startapp=${startParam}`
+                : `https://t.me/${botUser}/${shortName}`,
+            };
 
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: msg.chat.id,
@@ -384,9 +411,41 @@ async function routeApiRequest(request, env = {}) {
           '🛰️ *Búnker IA* · 📻 *F3nix Radio* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?* · 🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo*\n\n' +
           '📢 Canal oficial: @f3nixtech\n' +
           '💬 Comunidad: @Comunidad_De_Trading_y_Holding\n\n' +
-          '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa.',
+          '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa. Usá /reto para lanzar desafíos en grupos.',
         parse_mode: 'Markdown',
-        reply_markup: launchButton ? { inline_keyboard: [[launchButton]] } : undefined,
+        reply_markup: {
+          inline_keyboard: [
+            [mkBtn('🚀 Abrir F3nix Hub (13 Apps)', '', '')],
+            [mkBtn('🥋 BJJ Arena', 'bjj', '/?app=bjj'), mkBtn('👻 Cyber Maze', 'maze', '/?app=maze')],
+            [mkBtn('🛰️ Búnker IA', 'bunker', '/?app=bunker'), mkBtn('📻 F3nix Radio', 'radio', '/?app=radio')],
+          ],
+        },
+      });
+      return json({ ok: true });
+    }
+
+    // C2. Comando /reto -> tarjeta lista para reenviar a cualquier grupo
+    if (msg && msgText.startsWith('/reto')) {
+      const botUser = env.TELEGRAM_BOT_USERNAME || 'F3nixBot';
+      const shortName = env.TELEGRAM_APP_SHORT_NAME || 'jugar';
+      await callTelegramBotApi(botToken, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text:
+          '🏆 *¡DESAFÍO DIARIO DE F3NIX HUB!*\n\n' +
+          '¿Quién manda hoy en el grupo? Elegí un reto y competí en vivo sin salir de Telegram 👇',
+        parse_mode: 'Markdown',
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: '🥋 BJJ Arena', url: `https://t.me/${botUser}/${shortName}?startapp=bjj` },
+              { text: '👻 Cyber Maze 82', url: `https://t.me/${botUser}/${shortName}?startapp=maze` },
+            ],
+            [
+              { text: '🏎️ Turbo Rush 84', url: `https://t.me/${botUser}/${shortName}?startapp=turbo` },
+              { text: '⚡ Trivia IA Hoy', url: `https://t.me/${botUser}/${shortName}?startapp=trivia` },
+            ],
+          ],
+        },
       });
       return json({ ok: true });
     }
@@ -458,6 +517,58 @@ async function routeApiRequest(request, env = {}) {
       }
     }
 
+    // Atribución de referido real (?startapp=ref_<telegramId>) una sola vez por usuario
+    let referralReward = null;
+    const rawRef = String(body.refCode || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    if (rawRef && rawRef !== user.telegram_id && !user.referred_by) {
+      try {
+        const referrer = await store.getUserById(rawRef);
+        if (referrer && referrer.telegram_id !== user.telegram_id) {
+          const updatedMe = await store.updateUser(user.telegram_id, {
+            referred_by: referrer.telegram_id,
+            coins: (user.coins ?? 50) + 100,
+          });
+          Object.assign(user, updatedMe || { referred_by: referrer.telegram_id, coins: (user.coins ?? 50) + 100 });
+
+          const nextRefCount = Number(referrer.referral_count || 0) + 1;
+          const refPatch = {
+            coins: (referrer.coins ?? 50) + 150,
+            referral_count: nextRefCount,
+          };
+          let grantedPro = false;
+          if (nextRefCount >= 5 && !referrer.referral_pro_claimed) {
+            const baseMs =
+              referrer.pro_until && new Date(referrer.pro_until).getTime() > Date.now()
+                ? new Date(referrer.pro_until).getTime()
+                : Date.now();
+            refPatch.pro_until = new Date(baseMs + 3 * 86400 * 1000).toISOString();
+            refPatch.referral_pro_claimed = true;
+            refPatch.title_badge = 'F3nix PRO';
+            grantedPro = true;
+          }
+          await store.updateUser(referrer.telegram_id, refPatch);
+
+          const botToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
+          if (botToken && /^\d+$/.test(referrer.telegram_id)) {
+            callTelegramBotApi(botToken, 'sendMessage', {
+              chat_id: referrer.telegram_id,
+              text:
+                `🎉 ¡${user.first_name} se sumó a F3nix Hub con tu invitación!\n` +
+                `Ganaste +150 ⚡ F3nix Coins (Invitados: ${nextRefCount}/5).` +
+                (grantedPro ? '\n⭐ ¡META COMPLETADA! Activamos 3 días de F3nix PRO gratis en tu cuenta.' : ''),
+            }).catch(() => {});
+          }
+
+          referralReward = {
+            coins: 100,
+            referrerName: referrer.first_name || 'tu amigo',
+          };
+        }
+      } catch (err) {
+        console.debug('Referral attribution notice:', err?.message || err);
+      }
+    }
+
     const todayKey = getTodayDateKey();
     const dailyCode = `DAILY_${todayKey.replace(/-/g, '')}`;
     const [dailyScore, weeklyLeague, globalRanking, labIdeas] = await Promise.all([
@@ -471,6 +582,7 @@ async function routeApiRequest(request, env = {}) {
 
     return json({
       ok: true,
+      referralReward,
       profile: formatPublicProfile(user),
       daily: {
         dateKey: todayKey,
@@ -500,12 +612,55 @@ async function routeApiRequest(request, env = {}) {
   }
 
   // ============================================================================
-  // 4. HUB: MISIONES CRUZADAS, LABORATORIO, COMUNIDAD Y SKINS
+  // 4. HUB: BONO DIARIO 7D, MISIONES CRUZADAS, LABORATORIO, COMUNIDAD Y SKINS
   // ============================================================================
+  if (method === 'POST' && path === '/api/hub/checkin') {
+    const today = getTodayDateKey();
+    const yesterday = getYesterdayDateKey();
+    if (user.checkin_last_date === today) {
+      return json({ ok: false, error: 'Ya cobraste tu Bono Diario de hoy. ¡Volvé mañana!' }, 400);
+    }
+    const consecutive = user.checkin_last_date === yesterday;
+    const prevDay = consecutive ? Number(user.checkin_day || 0) : 0;
+    const nextDay = prevDay >= 7 ? 1 : prevDay + 1;
+    const reward = CHECKIN_REWARDS[nextDay - 1] || CHECKIN_REWARDS[0];
+    const nextStreak = consecutive ? Number(user.daily_streak || 0) + 1 : Math.max(1, Number(user.daily_streak || 0));
+
+    const patch = {
+      coins: (user.coins ?? 50) + reward.coins,
+      xp: (user.xp || 0) + 25,
+      checkin_day: nextDay,
+      checkin_last_date: today,
+      daily_streak: nextStreak,
+      last_daily_date: today,
+    };
+    if (reward.powerups) {
+      patch.powerup_5050 = (user.powerup_5050 || 0) + reward.powerups;
+      patch.powerup_time = (user.powerup_time || 0) + reward.powerups;
+    }
+
+    const updated = await store.updateUser(user.telegram_id, patch);
+    Object.assign(user, updated || patch);
+
+    return json({
+      ok: true,
+      day: nextDay,
+      coinsAward: reward.coins,
+      extraPowerups: Boolean(reward.powerups),
+      message: reward.powerups
+        ? `🎉 ¡Día 7 completado! +${reward.coins} ⚡ Coins y +1 comodín 50/50 y +5s`
+        : `🎁 Día ${nextDay}/7 cobrado: +${reward.coins} ⚡ F3nix Coins`,
+      profile: formatPublicProfile(user),
+    });
+  }
+
   if (method === 'POST' && path === '/api/hub/mission/claim') {
     const profile = formatPublicProfile(user);
     if (!profile.dailyMission.triviaDone || !profile.dailyMission.runnerDone) {
-      return json({ ok: false, error: 'Completá 1 Trivia y 1 carrera en Roof Runner hoy para reclamar.' }, 400);
+      return json(
+        { ok: false, error: 'Jugá 1 reto (Trivia, Búnker, BJJ o Cyber Maze) + 1 partida Arcade/Runner/Radio hoy.' },
+        400
+      );
     }
     if (profile.dailyMission.claimed) {
       return json({ ok: false, error: 'Ya reclamaste la misión diaria de hoy.' }, 400);
@@ -564,22 +719,29 @@ async function routeApiRequest(request, env = {}) {
       return json({ ok: false, error: 'Skin no encontrada.' }, 404);
     }
     const profile = formatPublicProfile(user);
-    // Si ya es la skin equipada, confirmar
-    if (profile.runnerSkin === skin.id) {
-      return json({ ok: true, profile });
+    const unlocked = new Set([...(profile.runnerUnlocked || ['cyan']), profile.runnerSkin || 'cyan', 'cyan']);
+    const alreadyOwned = unlocked.has(skin.id) || skin.priceCoins === 0 || profile.isPro;
+
+    let nextCoins = user.coins ?? 50;
+    if (!alreadyOwned) {
+      if (nextCoins < skin.priceCoins) {
+        return json({ ok: false, error: `Necesitás ${skin.priceCoins} ⚡ F3nix Coins (o F3nix PRO).` }, 400);
+      }
+      nextCoins -= skin.priceCoins;
     }
-    const cost = profile.isPro ? 0 : skin.priceCoins;
-    if ((user.coins ?? 50) < cost) {
-      return json({ ok: false, error: `Necesitás ${cost} F3nix Coins ⚡ (o F3nix PRO).` }, 400);
-    }
+    unlocked.add(skin.id);
+
     const updated = await store.updateUser(user.telegram_id, {
-      coins: (user.coins ?? 50) - cost,
+      coins: nextCoins,
       runner_skin: skin.id,
+      runner_unlocked: [...unlocked],
     });
     Object.assign(user, updated || {});
     return json({
       ok: true,
-      message: `Skin "${skin.name}" equipada en Roof Runner`,
+      message: alreadyOwned
+        ? `Skin "${skin.name}" equipada en Roof Runner`
+        : `¡Skin "${skin.name}" desbloqueada y equipada!`,
       profile: formatPublicProfile(user),
     });
   }
@@ -1694,12 +1856,18 @@ async function routeApiRequest(request, env = {}) {
   // ============================================================================
   if (method === 'GET' && path === '/api/turbo/today') {
     const dayKey = getTodayDateKey();
-    const leaderboard = await store.getTurboLeaderboard(dayKey, 15);
+    const chatInstance = url.searchParams.get('chatInstance') || auth.chatInstance || null;
+    const [leaderboard, groupLeaderboard] = await Promise.all([
+      store.getTurboLeaderboard(dayKey, 15),
+      chatInstance ? store.getTurboLeaderboard(dayKey, 15, chatInstance) : Promise.resolve([]),
+    ]);
     const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
     return json({
       ok: true,
       dayKey,
       leaderboard,
+      groupLeaderboard,
+      hasGroup: Boolean(chatInstance),
       myBest,
       cars: Object.values(TURBO_CARS),
       profile: formatPublicProfile(user),
@@ -1741,12 +1909,18 @@ async function routeApiRequest(request, env = {}) {
     });
     Object.assign(user, updated || {});
 
-    const leaderboard = await store.getTurboLeaderboard(dayKey, 15);
+    const chatInstance = body.chatInstance || auth.chatInstance || null;
+    const [leaderboard, groupLeaderboard] = await Promise.all([
+      store.getTurboLeaderboard(dayKey, 15),
+      chatInstance ? store.getTurboLeaderboard(dayKey, 15, chatInstance) : Promise.resolve([]),
+    ]);
     return json({
       ok: true,
       isRecord: saved.isRecord,
       coinsAward,
       leaderboard,
+      groupLeaderboard,
+      hasGroup: Boolean(chatInstance),
       profile: formatPublicProfile(user),
     });
   }
@@ -1787,7 +1961,11 @@ async function routeApiRequest(request, env = {}) {
   // ============================================================================
   if (method === 'GET' && path === '/api/apex/today') {
     const dayKey = getTodayDateKey();
-    const leaderboard = await store.getApexLeaderboard(dayKey, 15);
+    const chatInstance = url.searchParams.get('chatInstance') || auth.chatInstance || null;
+    const [leaderboard, groupLeaderboardRaw] = await Promise.all([
+      store.getApexLeaderboard(dayKey, 15),
+      chatInstance ? store.getApexLeaderboard(dayKey, 15, chatInstance) : Promise.resolve([]),
+    ]);
     const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
     const ghosts = leaderboard
       .filter((r) => Array.isArray(r.ghost_frames) && r.ghost_frames.length >= 6)
@@ -1804,6 +1982,8 @@ async function routeApiRequest(request, env = {}) {
       ok: true,
       dayKey,
       leaderboard: leaderboard.map(({ ghost_frames, ...rest }) => rest),
+      groupLeaderboard: groupLeaderboardRaw.map(({ ghost_frames, ...rest }) => rest),
+      hasGroup: Boolean(chatInstance),
       ghosts,
       myBest: myBest ? { bestTimeMs: myBest.best_time_ms, bestLapMs: myBest.best_lap_ms } : null,
       cars: Object.values(APEX_CARS),
@@ -1855,7 +2035,11 @@ async function routeApiRequest(request, env = {}) {
     });
     Object.assign(user, updated || {});
 
-    const fullBoard = await store.getApexLeaderboard(dayKey, 15);
+    const chatInstance = body.chatInstance || auth.chatInstance || null;
+    const [fullBoard, groupBoardRaw] = await Promise.all([
+      store.getApexLeaderboard(dayKey, 15),
+      chatInstance ? store.getApexLeaderboard(dayKey, 15, chatInstance) : Promise.resolve([]),
+    ]);
     const ghosts = fullBoard
       .filter((r) => Array.isArray(r.ghost_frames) && r.ghost_frames.length >= 6)
       .slice(0, 3)
@@ -1872,6 +2056,8 @@ async function routeApiRequest(request, env = {}) {
       isRecord: saved.isRecord,
       coinsAward,
       leaderboard: fullBoard.map(({ ghost_frames, ...rest }) => rest),
+      groupLeaderboard: groupBoardRaw.map(({ ghost_frames, ...rest }) => rest),
+      hasGroup: Boolean(chatInstance),
       ghosts,
       profile: formatPublicProfile(user),
     });
@@ -1915,7 +2101,11 @@ async function routeApiRequest(request, env = {}) {
   if (method === 'GET' && arcadeTodayMatch) {
     const gameId = arcadeTodayMatch[1];
     const dayKey = getTodayDateKey();
-    const leaderboard = await store.getArcadeLeaderboard(dayKey, gameId, 15);
+    const chatInstance = url.searchParams.get('chatInstance') || auth.chatInstance || null;
+    const [leaderboard, groupLeaderboard] = await Promise.all([
+      store.getArcadeLeaderboard(dayKey, gameId, 15),
+      chatInstance ? store.getArcadeLeaderboard(dayKey, gameId, 15, chatInstance) : Promise.resolve([]),
+    ]);
     const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
     const catalog =
       gameId === 'phoenix'
@@ -1928,6 +2118,8 @@ async function routeApiRequest(request, env = {}) {
       gameId,
       dayKey,
       leaderboard,
+      groupLeaderboard,
+      hasGroup: Boolean(chatInstance),
       myBest,
       catalog,
       profile: formatPublicProfile(user),
@@ -1977,12 +2169,18 @@ async function routeApiRequest(request, env = {}) {
     const updated = await store.updateUser(user.telegram_id, userPatch);
     Object.assign(user, updated || {});
 
-    const leaderboard = await store.getArcadeLeaderboard(dayKey, gameId, 15);
+    const chatInstance = body.chatInstance || auth.chatInstance || null;
+    const [leaderboard, groupLeaderboard] = await Promise.all([
+      store.getArcadeLeaderboard(dayKey, gameId, 15),
+      chatInstance ? store.getArcadeLeaderboard(dayKey, gameId, 15, chatInstance) : Promise.resolve([]),
+    ]);
     return json({
       ok: true,
       isRecord: saved.isRecord,
       coinsAward,
       leaderboard,
+      groupLeaderboard,
+      hasGroup: Boolean(chatInstance),
       profile: formatPublicProfile(user),
     });
   }

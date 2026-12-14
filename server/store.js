@@ -295,8 +295,23 @@ export const BJJ_GIS = {
   fenix_pro_gi: { id: 'fenix_pro_gi', name: 'Fénix PRO', tag: 'PRO · Oro', priceCoins: 850, proFree: true, primary: '#F59E0B', trim: '#FEF08A' },
 };
 
+export const CHECKIN_REWARDS = [
+  { day: 1, coins: 30, label: '+30 ⚡' },
+  { day: 2, coins: 50, label: '+50 ⚡' },
+  { day: 3, coins: 80, label: '+80 ⚡' },
+  { day: 4, coins: 110, label: '+110 ⚡' },
+  { day: 5, coins: 150, label: '+150 ⚡' },
+  { day: 6, coins: 200, label: '+200 ⚡' },
+  { day: 7, coins: 300, powerups: 1, label: '+300 ⚡🎁' },
+];
+
 export function getTodayDateKey() {
   const now = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  return now.toISOString().slice(0, 10);
+}
+
+export function getYesterdayDateKey() {
+  const now = new Date(Date.now() - 3 * 60 * 60 * 1000 - 86400 * 1000);
   return now.toISOString().slice(0, 10);
 }
 
@@ -387,12 +402,27 @@ function checkIsPro(user) {
 
 export function formatPublicProfile(user) {
   const today = getTodayDateKey();
+  const yesterday = getYesterdayDateKey();
   const isPro = checkIsPro(user);
   const dailyLimit = isPro ? 999 : (user.daily_creations_limit || FREE_DAILY_CREATIONS);
   const used = user.daily_creations_used || 0;
   const escudoLimit = isPro ? 999 : (user.escudo_scans_limit || FREE_DAILY_ESCUDO_SCANS);
   const escudoUsed = user.escudo_scans_used || 0;
   const missionToday = user.daily_mission_date === today;
+
+  const claimedToday = user.checkin_last_date === today;
+  const consecutive = claimedToday || user.checkin_last_date === yesterday;
+  const currentCheckinDay = claimedToday
+    ? Math.max(1, Math.min(7, Number(user.checkin_day || 1)))
+    : consecutive
+      ? Math.max(0, Math.min(7, Number(user.checkin_day || 0)))
+      : 0;
+  const nextCheckinDay = claimedToday ? currentCheckinDay : currentCheckinDay >= 7 ? 1 : currentCheckinDay + 1;
+
+  const runnerSkin = user.runner_skin || 'cyan';
+  const runnerUnlocked = Array.from(
+    new Set(['cyan', runnerSkin, ...(Array.isArray(user.runner_unlocked) ? user.runner_unlocked : [])])
+  );
 
   return {
     id: user.telegram_id,
@@ -418,8 +448,22 @@ export function formatPublicProfile(user) {
       extraTime: user.powerup_time ?? 1,
       doublePoints: user.powerup_x2 ?? 1,
     },
-    runnerSkin: user.runner_skin || 'cyan',
+    runnerSkin,
+    runnerUnlocked,
     runnerBestDistance: user.runner_best_distance || 0,
+    referrals: {
+      count: Number(user.referral_count || 0),
+      target: 5,
+      proUnlocked: Boolean(user.referral_pro_claimed),
+      referredBy: user.referred_by || null,
+    },
+    checkin: {
+      claimedToday,
+      currentDay: currentCheckinDay,
+      nextDay: nextCheckinDay,
+      lastDate: user.checkin_last_date || null,
+      rewards: CHECKIN_REWARDS,
+    },
     dailyMission: {
       date: today,
       triviaDone: missionToday ? Boolean(user.daily_mission_trivia) : false,
@@ -477,7 +521,13 @@ export function createStore(env) {
           powerup_time: 2,
           powerup_x2: 1,
           runner_skin: 'cyan',
+          runner_unlocked: ['cyan'],
           runner_best_distance: 0,
+          referred_by: null,
+          referral_count: 0,
+          referral_pro_claimed: false,
+          checkin_day: 0,
+          checkin_last_date: null,
           claimed_community_channel: false,
           claimed_community_group: false,
           daily_mission_date: today,
@@ -567,6 +617,16 @@ export function createStore(env) {
     }
 
     return user;
+  }
+
+  async function getUserById(telegramId) {
+    const cleanId = String(telegramId || '').trim();
+    if (!cleanId) return null;
+    if (!useSupabase) {
+      return getMemoryStore().users.get(cleanId) || null;
+    }
+    const rows = await sbFetch(env, `users?telegram_id=eq.${encodeURIComponent(cleanId)}&select=*&limit=1`);
+    return rows?.[0] || null;
   }
 
   async function updateUser(telegramId, patch) {
@@ -1426,17 +1486,18 @@ export function createStore(env) {
   }
 
   // ---- TURBO RUSH 84 ----
-  async function getTurboLeaderboard(dayKey, limit = 15) {
+  async function getTurboLeaderboard(dayKey, limit = 15, chatInstance = null) {
     if (!useSupabase) {
       return getMemoryStore()
-        .turboRuns.filter((r) => r.day_key === dayKey)
+        .turboRuns.filter((r) => r.day_key === dayKey && (!chatInstance || r.chat_instance === chatInstance))
         .sort((a, b) => b.score - a.score)
         .slice(0, limit);
     }
+    const chatFilter = chatInstance ? `&chat_instance=eq.${encodeURIComponent(chatInstance)}` : '';
     return (
       (await sbFetch(
         env,
-        `turbo_runs?day_key=eq.${encodeURIComponent(dayKey)}&select=*&order=score.desc&limit=${limit}`
+        `turbo_runs?day_key=eq.${encodeURIComponent(dayKey)}${chatFilter}&select=*&order=score.desc&limit=${limit}`
       )) || []
     );
   }
@@ -1472,17 +1533,18 @@ export function createStore(env) {
   }
 
   // ---- APEX GP 90 (TIEMPOS Y FANTASMAS EN CIRCUITO) ----
-  async function getApexLeaderboard(dayKey, limit = 15) {
+  async function getApexLeaderboard(dayKey, limit = 15, chatInstance = null) {
     if (!useSupabase) {
       return getMemoryStore()
-        .apexRuns.filter((r) => r.day_key === dayKey)
+        .apexRuns.filter((r) => r.day_key === dayKey && (!chatInstance || r.chat_instance === chatInstance))
         .sort((a, b) => a.best_time_ms - b.best_time_ms)
         .slice(0, limit);
     }
+    const chatFilter = chatInstance ? `&chat_instance=eq.${encodeURIComponent(chatInstance)}` : '';
     return (
       (await sbFetch(
         env,
-        `apex_runs?day_key=eq.${encodeURIComponent(dayKey)}&select=*&order=best_time_ms.asc&limit=${limit}`
+        `apex_runs?day_key=eq.${encodeURIComponent(dayKey)}${chatFilter}&select=*&order=best_time_ms.asc&limit=${limit}`
       )) || []
     );
   }
@@ -1517,18 +1579,21 @@ export function createStore(env) {
     return { isRecord: true, row: rows?.[0] || record };
   }
 
-  // ---- CLÁSICOS ARCADE (GALACTIC PHOENIX 88 & CYBER MAZE 82) ----
-  async function getArcadeLeaderboard(dayKey, gameId, limit = 15) {
+  // ---- CLÁSICOS ARCADE (GALACTIC PHOENIX 88, CYBER MAZE 82 Y BJJ ARENA) ----
+  async function getArcadeLeaderboard(dayKey, gameId, limit = 15, chatInstance = null) {
     if (!useSupabase) {
       return getMemoryStore()
-        .arcadeScores.filter((r) => r.day_key === dayKey && r.game_id === gameId)
+        .arcadeScores.filter(
+          (r) => r.day_key === dayKey && r.game_id === gameId && (!chatInstance || r.chat_instance === chatInstance)
+        )
         .sort((a, b) => b.score - a.score)
         .slice(0, limit);
     }
+    const chatFilter = chatInstance ? `&chat_instance=eq.${encodeURIComponent(chatInstance)}` : '';
     return (
       (await sbFetch(
         env,
-        `arcade_scores?day_key=eq.${encodeURIComponent(dayKey)}&game_id=eq.${encodeURIComponent(gameId)}&select=*&order=score.desc&limit=${limit}`
+        `arcade_scores?day_key=eq.${encodeURIComponent(dayKey)}&game_id=eq.${encodeURIComponent(gameId)}${chatFilter}&select=*&order=score.desc&limit=${limit}`
       )) || []
     );
   }
@@ -1587,6 +1652,7 @@ export function createStore(env) {
   return {
     isSupabase: useSupabase,
     getOrCreateUser,
+    getUserById,
     updateUser,
     getGlobalRanking,
     getLabVotesSummary,

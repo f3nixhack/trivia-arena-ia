@@ -40,12 +40,15 @@ async function apiRequest(path, { method = 'GET', body = null, customName = '' }
 
 export const api = {
   // Core & Hub
-  bootstrap(customName = '', chatInstance = null) {
+  bootstrap(customName = '', chatInstance = null, refCode = null) {
     return apiRequest('/api/profile/bootstrap', {
       method: 'POST',
       customName,
-      body: { customName, chatInstance },
+      body: { customName, chatInstance, refCode },
     });
+  },
+  claimDailyCheckin() {
+    return apiRequest('/api/hub/checkin', { method: 'POST', body: {} });
   },
   claimDailyMission() {
     return apiRequest('/api/hub/mission/claim', { method: 'POST', body: {} });
@@ -205,8 +208,9 @@ export const api = {
   },
 
   // Turbo Rush 84
-  getTurboToday() {
-    return apiRequest('/api/turbo/today', { method: 'GET' });
+  getTurboToday(chatInstance = null) {
+    const qs = chatInstance ? `?chatInstance=${encodeURIComponent(chatInstance)}` : '';
+    return apiRequest(`/api/turbo/today${qs}`, { method: 'GET' });
   },
   submitTurboRun(payload) {
     return apiRequest('/api/turbo/run', {
@@ -220,8 +224,9 @@ export const api = {
   },
 
   // Apex GP 90
-  getApexToday() {
-    return apiRequest('/api/apex/today', { method: 'GET' });
+  getApexToday(chatInstance = null) {
+    const qs = chatInstance ? `?chatInstance=${encodeURIComponent(chatInstance)}` : '';
+    return apiRequest(`/api/apex/today${qs}`, { method: 'GET' });
   },
   submitApexRun(payload) {
     return apiRequest('/api/apex/run', {
@@ -234,9 +239,10 @@ export const api = {
     return apiRequest('/api/apex/car', { method: 'POST', body: { carId } });
   },
 
-  // Clásicos Arcade (Galactic Phoenix 88 & Cyber Maze 82)
-  getArcadeToday(gameId) {
-    return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/today`, { method: 'GET' });
+  // Clásicos Arcade (Galactic Phoenix 88, Cyber Maze 82 y BJJ Arena)
+  getArcadeToday(gameId, chatInstance = null) {
+    const qs = chatInstance ? `?chatInstance=${encodeURIComponent(chatInstance)}` : '';
+    return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/today${qs}`, { method: 'GET' });
   },
   submitArcadeRun(gameId, payload) {
     return apiRequest(`/api/arcade/${encodeURIComponent(gameId)}/run`, {

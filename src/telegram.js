@@ -126,6 +126,7 @@ export function parseInitialRoute() {
     if (lower === 'quorum') return { app: 'quorum', param: null };
     if (lower === 'escudo') return { app: 'escudo', param: null };
     if (lower === 'hub') return { app: 'hub', param: null };
+    if (lower.startsWith('ref_')) return { app: 'hub', param: null };
     // Compatibilidad con códigos cortos directos de salas Trivia
     if (/^[a-zA-Z0-9_-]{4,16}$/.test(rawStart)) {
       return { app: 'trivia', param: rawStart.toUpperCase() };
@@ -135,11 +136,31 @@ export function parseInitialRoute() {
   return { app: 'hub', param: null };
 }
 
+export function parseReferralCode() {
+  const unsafe = tg?.initDataUnsafe || {};
+  const urlParams = new URLSearchParams(window.location.search);
+  const rawStart =
+    unsafe.start_param ||
+    urlParams.get('tgWebAppStartParam') ||
+    urlParams.get('startapp') ||
+    '';
+
+  if (rawStart && rawStart.toLowerCase().startsWith('ref_')) {
+    return rawStart.slice(4).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || null;
+  }
+  const qRef = urlParams.get('ref');
+  if (qRef) {
+    return qRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || null;
+  }
+  return null;
+}
+
 export function getTelegramContext() {
   const initData = tg?.initData || '';
   const unsafe = tg?.initDataUnsafe || {};
   const urlParams = new URLSearchParams(window.location.search);
   const initialRoute = parseInitialRoute();
+  const refCode = parseReferralCode();
 
   return {
     isInsideTelegram: Boolean(initData),
@@ -158,6 +179,7 @@ export function getTelegramContext() {
     chatTitle: unsafe.chat?.title || null,
     chatInstance: unsafe.chat_instance || urlParams.get('chat') || null,
     initialRoute,
+    refCode,
   };
 }
 

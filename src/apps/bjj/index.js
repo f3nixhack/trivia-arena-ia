@@ -9,7 +9,13 @@ import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
-import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import {
+  attachDoubleRewardButton,
+  renderProBannerHtml,
+  bindShopTriggers,
+  showQuickCoinsPrompt,
+  renderLeaderboardScopeToggleHtml,
+} from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 import {
   BJJ_TECHNIQUES,
@@ -78,6 +84,9 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
   let activeMode = ['combo', 'sparring', 'referee'].includes(initialMode) ? initialMode : 'combo';
   let gis = DEFAULT_GIS;
   let leaderboard = [];
+  let groupLeaderboard = [];
+  let hasGroup = Boolean(ctx.state.tgCtx?.chatInstance);
+  let lbScope = 'global';
   let activeInterval = null;
   let activeTimeout = null;
   let modeGen = 0;
@@ -181,6 +190,8 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
         if (unmounted) return;
         if (res.profile) ctx.updateProfile(res.profile);
         if (res.leaderboard) leaderboard = res.leaderboard;
+        if (res.groupLeaderboard) groupLeaderboard = res.groupLeaderboard;
+        if (typeof res.hasGroup === 'boolean') hasGroup = res.hasGroup;
         renderBeltHeader();
         renderLeaderboard();
         renderGiShop();
@@ -999,6 +1010,7 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
     grid.querySelectorAll('[data-bjj-gi]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const giObj = gis.find((g) => g.id === btn.dataset.bjjGi);
         try {
           const res = await api.selectArcadeSkin('bjj', btn.dataset.bjjGi);
           if (res.profile) ctx.updateProfile(res.profile);
@@ -1006,20 +1018,47 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
           renderBeltHeader();
           renderGiShop();
         } catch (err) {
-          ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          if (giObj && giObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: giObj.name,
+              priceCoins: giObj.priceCoins,
+              onCoinsAdded: () => renderGiShop(),
+            });
+          } else {
+            ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          }
         }
       });
     });
   }
 
   function renderLeaderboard() {
+    const scopeBox = container.querySelector('#bjj-lb-scope');
+    if (scopeBox) {
+      scopeBox.innerHTML = renderLeaderboardScopeToggleHtml(lbScope);
+      scopeBox.querySelectorAll('[data-lb-scope]').forEach((b) => {
+        b.addEventListener('click', () => {
+          soundEngine.play('click');
+          lbScope = b.dataset.lbScope;
+          renderLeaderboard();
+        });
+      });
+    }
     const list = container.querySelector('#bjj-board-list');
     if (!list) return;
-    if (!leaderboard.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Entrá al tatami hoy para liderar el ranking de la academia.</p>';
+    const rows = lbScope === 'group' ? groupLeaderboard : leaderboard;
+    if (!rows.length) {
+      list.innerHTML =
+        lbScope === 'group'
+          ? `<p class="text-[11px] text-slate-400 text-center py-2">${
+              hasGroup
+                ? 'Todavía nadie de tu grupo puntuó hoy en el tatami. ¡Sé el primero!'
+                : 'Abrí BJJ Arena desde un grupo de Telegram para competir en el ranking de tu academia.'
+            }</p>`
+          : '<p class="text-[11px] text-slate-400 text-center py-2">Entrá al tatami hoy para liderar el ranking de la academia.</p>';
       return;
     }
-    list.innerHTML = leaderboard
+    list.innerHTML = rows
       .slice(0, 6)
       .map(
         (r, i) => `
@@ -1051,9 +1090,12 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
 
       <!-- Ranking del Tatami -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Tatami Hoy</h3>
-          <span id="bjj-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Tatami Hoy</h3>
+            <span id="bjj-day-label" class="text-[9px] text-slate-400 font-bold">${dayKey}</span>
+          </div>
+          <div id="bjj-lb-scope"></div>
         </div>
         <div id="bjj-board-list" class="space-y-1"></div>
       </div>
@@ -1076,12 +1118,14 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
   renderLeaderboard();
 
   api
-    .getArcadeToday('bjj')
+    .getArcadeToday('bjj', ctx.state.tgCtx?.chatInstance)
     .then((res) => {
       if (unmounted) return;
       dayKey = res.dayKey || dayKey;
       if (Array.isArray(res.catalog) && res.catalog.length) gis = res.catalog;
       leaderboard = res.leaderboard || [];
+      groupLeaderboard = res.groupLeaderboard || [];
+      hasGroup = Boolean(res.hasGroup || ctx.state.tgCtx?.chatInstance);
       if (res.profile) ctx.updateProfile(res.profile);
       const dl = container.querySelector('#bjj-day-label');
       if (dl) dl.textContent = dayKey;

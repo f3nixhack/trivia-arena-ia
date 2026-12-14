@@ -10,7 +10,13 @@ import { soundEngine } from '../../audio.js';
 import { radioEngine } from '../../core/radioEngine.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML } from '../../core/utils.js';
-import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import {
+  attachDoubleRewardButton,
+  renderProBannerHtml,
+  bindShopTriggers,
+  showQuickCoinsPrompt,
+  renderLeaderboardScopeToggleHtml,
+} from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const VIEW_W = 360;
@@ -254,10 +260,13 @@ export function mountApexApp(container, ctx) {
 
   let cars = DEFAULT_CARS;
   let leaderboard = [];
+  let groupLeaderboard = [];
+  let hasGroup = Boolean(ctx.state.tgCtx?.chatInstance);
+  let lbScope = 'global';
   let ghosts = [];
   let myBestMs = null;
 
-  let phase = 'ready'; // ready | countdown | racing | finished
+  let phase = 'ready'; // ready | countdown | racing | paused | finished
   let countdownTimer = 0;
   let lastBeepStage = 0;
   let launchTurboArmed = false;
@@ -350,19 +359,41 @@ export function mountApexApp(container, ctx) {
             <span id="ap-pos-hud" class="text-emerald-300">POS 1</span>
           </div>
         </div>
-        <div class="text-right shrink-0">
-          <p id="ap-timer-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">
-            00:00.000
-          </p>
-          <p class="text-[9px] font-bold text-slate-400 mt-0.5">
-            Récord: <span id="ap-best-hud">--:--.---</span>
-          </p>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <p id="ap-timer-hud" class="font-display text-lg font-black text-white leading-none tabular-nums">
+              00:00.000
+            </p>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">
+              Récord: <span id="ap-best-hud">--:--.---</span>
+            </p>
+          </div>
+          <button id="ap-pause-btn" type="button" aria-label="Pausar"
+            class="hidden w-8 h-8 rounded-xl glass-subtle text-white text-xs font-black flex items-center justify-center active:scale-90 transition">
+            ⏸
+          </button>
         </div>
       </div>
 
       <!-- Canvas Circuito 60fps -->
       <div class="relative rounded-2xl overflow-hidden border border-yellow-400/35 shadow-2xl bg-[#0B1410] select-none touch-none">
         <canvas id="ap-canvas" class="w-full block aspect-[6/7]"></canvas>
+
+        <!-- Overlay Pausa -->
+        <div id="ap-overlay-pause" class="hidden absolute inset-0 bg-black/78 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center space-y-3 z-20">
+          <p class="text-2xl">⏸️</p>
+          <h3 class="font-display text-xl font-black text-white">GRAN PREMIO EN PAUSA</h3>
+          <div class="grid grid-cols-2 gap-2 w-full max-w-[240px]">
+            <button id="ap-resume-btn" type="button"
+              class="btn-hero-apex py-2.5 px-3 rounded-xl text-white font-display font-extrabold text-xs active:scale-95 transition">
+              ▶ Seguir
+            </button>
+            <button id="ap-restart-pause-btn" type="button"
+              class="py-2.5 px-3 rounded-xl glass-subtle text-white font-bold text-xs active:scale-95 transition">
+              🔄 Reiniciar
+            </button>
+          </div>
+        </div>
 
         <!-- Semáforo F1 Clásico -->
         <div id="ap-lights-box" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-slate-950/90 border border-white/15 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 shadow-2xl">
@@ -445,9 +476,12 @@ export function mountApexApp(container, ctx) {
 
       <!-- Podio de Tiempos + Fantasmas de Hoy -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-xs font-extrabold text-white">👻 Top Vueltas & Fantasmas Hoy</h3>
-          <span id="ap-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xs font-extrabold text-white">👻 Top Vueltas & Fantasmas Hoy</h3>
+            <span id="ap-day-label" class="text-[9px] text-slate-400 font-bold">${dayKey}</span>
+          </div>
+          <div id="ap-lb-scope"></div>
         </div>
         <div id="ap-board-list" class="space-y-1"></div>
       </div>
@@ -456,7 +490,7 @@ export function mountApexApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Escudería F3nix Hyper GP · PRO',
-              perk: 'Desbloqueá todas las escuderías y corré sin anuncios en las 10 apps.',
+              perk: 'Desbloqueá todas las escuderías y corré sin anuncios en las 13 apps.',
             })
           : ''
       }
@@ -506,13 +540,32 @@ export function mountApexApp(container, ctx) {
     lastBeepStage = 0;
     q('#ap-overlay-ready').classList.add('hidden');
     q('#ap-overlay-done').classList.add('hidden');
+    q('#ap-overlay-pause').classList.add('hidden');
+    q('#ap-pause-btn').classList.remove('hidden');
+    q('#ap-pause-btn').textContent = '⏸';
     q('#ap-lap-hud').textContent = `1/${TOTAL_LAPS}`;
     q('#ap-timer-hud').textContent = '00:00.000';
     lastTs = performance.now();
   }
 
+  function setPaused(nextPaused) {
+    if (nextPaused && phase === 'racing') {
+      phase = 'paused';
+      soundEngine.stopEngineSound();
+      q('#ap-overlay-pause').classList.remove('hidden');
+      q('#ap-pause-btn').textContent = '▶';
+    } else if (!nextPaused && phase === 'paused') {
+      phase = 'racing';
+      q('#ap-overlay-pause').classList.add('hidden');
+      q('#ap-pause-btn').textContent = '⏸';
+      lastTs = performance.now();
+    }
+  }
+
   function finishRace() {
     phase = 'finished';
+    q('#ap-pause-btn').classList.add('hidden');
+    q('#ap-overlay-pause').classList.add('hidden');
     soundEngine.stopEngineSound();
     soundEngine.play('finish');
     triggerHaptic('success');
@@ -541,6 +594,8 @@ export function mountApexApp(container, ctx) {
         if (unmounted) return;
         if (res.profile) ctx.updateProfile(res.profile);
         if (res.leaderboard) leaderboard = res.leaderboard;
+        if (res.groupLeaderboard) groupLeaderboard = res.groupLeaderboard;
+        if (typeof res.hasGroup === 'boolean') hasGroup = res.hasGroup;
         if (res.ghosts) ghosts = res.ghosts;
         if (isPb) {
           myBestMs = totalMs;
@@ -985,26 +1040,54 @@ export function mountApexApp(container, ctx) {
     grid.querySelectorAll('[data-apex-car]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const carObj = cars.find((c) => c.id === btn.dataset.apexCar);
         try {
           const res = await api.selectApexCar(btn.dataset.apexCar);
           if (res.profile) ctx.updateProfile(res.profile);
           ctx.showToast(res.message || 'Escudería equipada', '🏁');
           renderGarage();
         } catch (err) {
-          ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          if (carObj && carObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: carObj.name,
+              priceCoins: carObj.priceCoins,
+              onCoinsAdded: () => renderGarage(),
+            });
+          } else {
+            ctx.showToast(err.message || 'Necesitás más Coins', '⚡');
+          }
         }
       });
     });
   }
 
   function renderLeaderboard() {
+    const scopeBox = q('#ap-lb-scope');
+    if (scopeBox) {
+      scopeBox.innerHTML = renderLeaderboardScopeToggleHtml(lbScope);
+      scopeBox.querySelectorAll('[data-lb-scope]').forEach((b) => {
+        b.addEventListener('click', () => {
+          soundEngine.play('click');
+          lbScope = b.dataset.lbScope;
+          renderLeaderboard();
+        });
+      });
+    }
     const list = q('#ap-board-list');
     if (!list) return;
-    if (!leaderboard.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Marcá el primer tiempo del día para dejar tu fantasma en la pista.</p>';
+    const rows = lbScope === 'group' ? groupLeaderboard : leaderboard;
+    if (!rows.length) {
+      list.innerHTML =
+        lbScope === 'group'
+          ? `<p class="text-[11px] text-slate-400 text-center py-2">${
+              hasGroup
+                ? 'Todavía nadie de tu grupo marcó vuelta hoy. ¡Dejá el primer fantasma!'
+                : 'Abrí Apex GP desde un grupo de Telegram para competir contra los fantasmas de tus amigos.'
+            }</p>`
+          : '<p class="text-[11px] text-slate-400 text-center py-2">Marcá el primer tiempo del día para dejar tu fantasma en la pista.</p>';
       return;
     }
-    list.innerHTML = leaderboard
+    list.innerHTML = rows
       .slice(0, 6)
       .map(
         (r, i) => `
@@ -1039,6 +1122,13 @@ export function mountApexApp(container, ctx) {
       if (phase === 'racing') e.preventDefault();
       holdDrift = true;
     }
+    if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (phase === 'racing' || phase === 'paused')) {
+      e.preventDefault();
+      setPaused(phase === 'racing');
+    }
+  };
+  const onVisChange = () => {
+    if (document.hidden && phase === 'racing') setPaused(true);
   };
   const onKeyUp = (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') holdLeft = false;
@@ -1047,9 +1137,13 @@ export function mountApexApp(container, ctx) {
   };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  document.addEventListener('visibilitychange', onVisChange);
 
   q('#ap-start-btn').addEventListener('click', () => startRace({ withTurboStart: false }));
   q('#ap-retry-btn').addEventListener('click', () => startRace({ withTurboStart: false }));
+  q('#ap-pause-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(phase === 'racing'); });
+  q('#ap-resume-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(false); });
+  q('#ap-restart-pause-btn').addEventListener('click', () => startRace({ withTurboStart: false }));
   q('#ap-turbo-retry-btn').addEventListener('click', async (e) => {
     soundEngine.play('click');
     const btn = e.currentTarget;
@@ -1081,12 +1175,14 @@ export function mountApexApp(container, ctx) {
   renderGarage();
   renderLeaderboard();
   api
-    .getApexToday()
+    .getApexToday(ctx.state.tgCtx?.chatInstance)
     .then((res) => {
       if (unmounted) return;
       if (res.dayKey && res.dayKey !== dayKey) rebuildCircuitForDay(res.dayKey);
       if (Array.isArray(res.cars) && res.cars.length) cars = res.cars;
       leaderboard = res.leaderboard || [];
+      groupLeaderboard = res.groupLeaderboard || [];
+      hasGroup = Boolean(res.hasGroup || ctx.state.tgCtx?.chatInstance);
       ghosts = res.ghosts || [];
       myBestMs = res.myBest?.bestTimeMs || null;
       if (myBestMs) q('#ap-best-hud').textContent = formatMs(myBestMs);
@@ -1108,6 +1204,7 @@ export function mountApexApp(container, ctx) {
       soundEngine.stopEngineSound();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('visibilitychange', onVisChange);
     },
   };
 }

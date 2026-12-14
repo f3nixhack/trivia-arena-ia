@@ -7,7 +7,7 @@ import { soundEngine } from '../../audio.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
 import { radioEngine } from '../../core/radioEngine.js';
-import { attachDoubleRewardButton } from '../../core/monetize.js';
+import { attachDoubleRewardButton, showQuickCoinsPrompt } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const SKIN_COLORS = {
@@ -672,11 +672,14 @@ export function mountRunnerApp(container, ctx) {
   }
 
   function renderSkins() {
-    const cur = ctx.state.profile?.runnerSkin || 'cyan';
-    const isPro = Boolean(ctx.state.profile?.isPro);
+    const p = ctx.state.profile || {};
+    const cur = p.runnerSkin || 'cyan';
+    const unlocked = new Set([...(p.runnerUnlocked || ['cyan']), cur, 'cyan']);
+    const isPro = Boolean(p.isPro);
     q('#rr-skins-row').innerHTML = skins
       .map((sk) => {
         const active = sk.id === cur;
+        const owned = unlocked.has(sk.id) || sk.priceCoins === 0 || isPro;
         return `
         <button type="button" data-skin="${sk.id}"
           class="rr-skin-btn p-2 rounded-xl border text-center transition active:scale-95 ${
@@ -684,8 +687,8 @@ export function mountRunnerApp(container, ctx) {
           }">
           <div class="w-5 h-5 mx-auto rounded-full mb-1" style="background:${sk.primary};box-shadow:0 0 10px ${sk.glow}"></div>
           <p class="text-[9px] font-extrabold text-white truncate">${escapeHTML(sk.name.split(' ')[0])}</p>
-          <p class="text-[9px] font-bold ${active ? 'text-emerald-300' : 'text-amber-300'}">
-            ${active ? 'Activa' : sk.priceCoins === 0 || isPro ? 'Gratis' : `${sk.priceCoins} ⚡`}
+          <p class="text-[9px] font-bold ${active ? 'text-emerald-300' : owned ? 'text-cyan-300' : 'text-amber-300'}">
+            ${active ? '✓ Activa' : owned ? 'Lista' : `${sk.priceCoins} ⚡`}
           </p>
         </button>
       `;
@@ -695,13 +698,22 @@ export function mountRunnerApp(container, ctx) {
     container.querySelectorAll('.rr-skin-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const skinObj = skins.find((s) => s.id === btn.dataset.skin);
         try {
           const res = await api.selectRunnerSkin(btn.dataset.skin);
           ctx.updateProfile(res.profile);
           if (res.message) ctx.showToast(res.message, '✨');
           renderSkins();
         } catch (err) {
-          ctx.showToast(err.message, '⚡');
+          if (skinObj && skinObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: skinObj.name,
+              priceCoins: skinObj.priceCoins,
+              onCoinsAdded: () => renderSkins(),
+            });
+          } else {
+            ctx.showToast(err.message, '⚡');
+          }
         }
       });
     });

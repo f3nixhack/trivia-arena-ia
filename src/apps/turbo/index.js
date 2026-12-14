@@ -9,7 +9,13 @@ import { soundEngine } from '../../audio.js';
 import { radioEngine } from '../../core/radioEngine.js';
 import { launchConfetti } from '../../confetti.js';
 import { escapeHTML, formatNum } from '../../core/utils.js';
-import { attachDoubleRewardButton, renderProBannerHtml, bindShopTriggers } from '../../core/monetize.js';
+import {
+  attachDoubleRewardButton,
+  renderProBannerHtml,
+  bindShopTriggers,
+  showQuickCoinsPrompt,
+  renderLeaderboardScopeToggleHtml,
+} from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const W = 360;
@@ -95,9 +101,12 @@ export function mountTurboApp(container, ctx) {
   let dayKey = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   let cars = DEFAULT_CARS;
   let leaderboard = [];
+  let groupLeaderboard = [];
+  let hasGroup = Boolean(ctx.state.tgCtx?.chatInstance);
+  let lbScope = 'global';
   let myBestScore = 0;
 
-  let phase = 'ready'; // ready | playing | gameover
+  let phase = 'ready'; // ready | playing | paused | gameover
   let rafId = null;
   let lastTs = 0;
   let unmounted = false;
@@ -167,11 +176,17 @@ export function mountTurboApp(container, ctx) {
             <span id="tr-combo-hud" class="hidden px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-black">×2</span>
           </div>
         </div>
-        <div class="text-right shrink-0">
-          <p class="font-display text-lg font-black text-white leading-none tabular-nums">
-            <span id="tr-speed-hud">0</span> <span class="text-[10px] font-bold text-orange-300">KM/H</span>
-          </p>
-          <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="tr-best-hud">0</span></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <p class="font-display text-lg font-black text-white leading-none tabular-nums">
+              <span id="tr-speed-hud">0</span> <span class="text-[10px] font-bold text-orange-300">KM/H</span>
+            </p>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">Récord: <span id="tr-best-hud">0</span></p>
+          </div>
+          <button id="tr-pause-btn" type="button" aria-label="Pausar"
+            class="hidden w-8 h-8 rounded-xl glass-subtle text-white text-xs font-black flex items-center justify-center active:scale-90 transition">
+            ⏸
+          </button>
         </div>
       </div>
 
@@ -200,6 +215,22 @@ export function mountTurboApp(container, ctx) {
       <!-- Escenario Canvas 60fps -->
       <div class="relative rounded-2xl overflow-hidden border border-orange-400/40 shadow-2xl bg-[#0B0E17] select-none touch-none">
         <canvas id="tr-canvas" class="w-full block aspect-[3/4]"></canvas>
+
+        <!-- Overlay Pausa -->
+        <div id="tr-overlay-pause" class="hidden absolute inset-0 bg-black/78 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center space-y-3 z-20">
+          <p class="text-2xl">⏸️</p>
+          <h3 class="font-display text-xl font-black text-white">CARRERA EN PAUSA</h3>
+          <div class="grid grid-cols-2 gap-2 w-full max-w-[240px]">
+            <button id="tr-resume-btn" type="button"
+              class="btn-hero-turbo py-2.5 px-3 rounded-xl text-white font-display font-extrabold text-xs active:scale-95 transition">
+              ▶ Seguir
+            </button>
+            <button id="tr-restart-pause-btn" type="button"
+              class="py-2.5 px-3 rounded-xl glass-subtle text-white font-bold text-xs active:scale-95 transition">
+              🔄 Reiniciar
+            </button>
+          </div>
+        </div>
 
         <!-- Overlay Inicio -->
         <div id="tr-overlay-ready" class="absolute inset-0 bg-black/62 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center space-y-3">
@@ -278,9 +309,12 @@ export function mountTurboApp(container, ctx) {
 
       <!-- Ranking Diario -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Autopista Hoy</h3>
-          <span id="tr-day-label" class="text-[10px] text-slate-400 font-bold">${dayKey}</span>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xs font-extrabold text-white">🏆 Top Autopista Hoy</h3>
+            <span id="tr-day-label" class="text-[9px] text-slate-400 font-bold">${dayKey}</span>
+          </div>
+          <div id="tr-lb-scope"></div>
         </div>
         <div id="tr-board-list" class="space-y-1"></div>
       </div>
@@ -289,7 +323,7 @@ export function mountTurboApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Todos los autos desbloqueados · F3nix PRO',
-              perk: 'Manejá el Hyper Fénix (365 km/h) gratis y jugá sin anuncios en las 10 apps.',
+              perk: 'Manejá el Hyper Fénix (365 km/h) gratis y jugá sin anuncios en las 13 apps.',
             })
           : ''
       }
@@ -377,11 +411,30 @@ export function mountTurboApp(container, ctx) {
     phase = 'playing';
     q('#tr-overlay-ready').classList.add('hidden');
     q('#tr-overlay-over').classList.add('hidden');
+    q('#tr-overlay-pause').classList.add('hidden');
+    q('#tr-pause-btn').classList.remove('hidden');
+    q('#tr-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+  }
+
+  function setPaused(nextPaused) {
+    if (nextPaused && phase === 'playing') {
+      phase = 'paused';
+      soundEngine.stopEngineSound();
+      q('#tr-overlay-pause').classList.remove('hidden');
+      q('#tr-pause-btn').textContent = '▶';
+    } else if (!nextPaused && phase === 'paused') {
+      phase = 'playing';
+      q('#tr-overlay-pause').classList.add('hidden');
+      q('#tr-pause-btn').textContent = '⏸';
+      lastTs = performance.now();
+    }
   }
 
   function endRun(reason) {
     phase = 'gameover';
+    q('#tr-pause-btn').classList.add('hidden');
+    q('#tr-overlay-pause').classList.add('hidden');
     crashReason = reason;
     soundEngine.stopEngineSound();
     soundEngine.play('crash');
@@ -412,6 +465,8 @@ export function mountTurboApp(container, ctx) {
         if (unmounted) return;
         if (res.profile) ctx.updateProfile(res.profile);
         if (res.leaderboard) leaderboard = res.leaderboard;
+        if (res.groupLeaderboard) groupLeaderboard = res.groupLeaderboard;
+        if (typeof res.hasGroup === 'boolean') hasGroup = res.hasGroup;
         if (finalScore > myBestScore) {
           myBestScore = finalScore;
           q('#tr-best-hud').textContent = formatNum(myBestScore);
@@ -444,6 +499,8 @@ export function mountTurboApp(container, ctx) {
       player.invulnTimer = 2.4;
       phase = 'playing';
       q('#tr-overlay-over').classList.add('hidden');
+      q('#tr-pause-btn').classList.remove('hidden');
+      q('#tr-pause-btn').textContent = '⏸';
       soundEngine.play('powerup');
       lastTs = performance.now();
     } catch (err) {
@@ -1086,7 +1143,7 @@ export function mountTurboApp(container, ctx) {
     if (unmounted) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - (lastTs || ts)) / 1000));
     lastTs = ts;
-    update(dt);
+    if (phase !== 'paused') update(dt);
     render(ts);
     rafId = requestAnimationFrame(loop);
   }
@@ -1122,26 +1179,54 @@ export function mountTurboApp(container, ctx) {
     grid.querySelectorAll('[data-turbo-car]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         soundEngine.play('click');
+        const carObj = cars.find((c) => c.id === btn.dataset.turboCar);
         try {
           const res = await api.selectTurboCar(btn.dataset.turboCar);
           if (res.profile) ctx.updateProfile(res.profile);
           ctx.showToast(res.message || 'Auto equipado', '🏎️');
           renderGarage();
         } catch (err) {
-          ctx.showToast(err.message || 'No tenés suficientes Coins', '⚡');
+          if (carObj && carObj.priceCoins > 0 && /necesitás/i.test(err.message || '')) {
+            showQuickCoinsPrompt(ctx, {
+              itemName: carObj.name,
+              priceCoins: carObj.priceCoins,
+              onCoinsAdded: () => renderGarage(),
+            });
+          } else {
+            ctx.showToast(err.message || 'No tenés suficientes Coins', '⚡');
+          }
         }
       });
     });
   }
 
   function renderLeaderboard() {
+    const scopeBox = q('#tr-lb-scope');
+    if (scopeBox) {
+      scopeBox.innerHTML = renderLeaderboardScopeToggleHtml(lbScope);
+      scopeBox.querySelectorAll('[data-lb-scope]').forEach((b) => {
+        b.addEventListener('click', () => {
+          soundEngine.play('click');
+          lbScope = b.dataset.lbScope;
+          renderLeaderboard();
+        });
+      });
+    }
     const list = q('#tr-board-list');
     if (!list) return;
-    if (!leaderboard.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primero en marcar récord hoy en la autopista.</p>';
+    const rows = lbScope === 'group' ? groupLeaderboard : leaderboard;
+    if (!rows.length) {
+      list.innerHTML =
+        lbScope === 'group'
+          ? `<p class="text-[11px] text-slate-400 text-center py-2">${
+              hasGroup
+                ? 'Nadie de tu grupo corrió hoy todavía. ¡Sé el primero!'
+                : 'Abrí Turbo Rush desde un grupo de Telegram para competir contra tus amigos.'
+            }</p>`
+          : '<p class="text-[11px] text-slate-400 text-center py-2">Sé el primero en marcar récord hoy en la autopista.</p>';
       return;
     }
-    list.innerHTML = leaderboard
+    list.innerHTML = rows
       .slice(0, 6)
       .map(
         (r, i) => `
@@ -1194,6 +1279,13 @@ export function mountTurboApp(container, ctx) {
       if (phase === 'playing') e.preventDefault();
       holdNitro = true;
     }
+    if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (phase === 'playing' || phase === 'paused')) {
+      e.preventDefault();
+      setPaused(phase === 'playing');
+    }
+  };
+  const onVisChange = () => {
+    if (document.hidden && phase === 'playing') setPaused(true);
   };
   const onKeyUp = (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') holdLeft = false;
@@ -1202,9 +1294,13 @@ export function mountTurboApp(container, ctx) {
   };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  document.addEventListener('visibilitychange', onVisChange);
 
   q('#tr-start-btn').addEventListener('click', startRun);
   q('#tr-retry-btn').addEventListener('click', startRun);
+  q('#tr-pause-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(phase === 'playing'); });
+  q('#tr-resume-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(false); });
+  q('#tr-restart-pause-btn').addEventListener('click', startRun);
   q('#tr-revive-btn').addEventListener('click', handleRevive);
   q('#tr-share-btn').addEventListener('click', async () => {
     soundEngine.play('click');
@@ -1222,12 +1318,14 @@ export function mountTurboApp(container, ctx) {
   renderGarage();
   renderLeaderboard();
   api
-    .getTurboToday()
+    .getTurboToday(ctx.state.tgCtx?.chatInstance)
     .then((res) => {
       if (unmounted) return;
       dayKey = res.dayKey || dayKey;
       if (Array.isArray(res.cars) && res.cars.length) cars = res.cars;
       leaderboard = res.leaderboard || [];
+      groupLeaderboard = res.groupLeaderboard || [];
+      hasGroup = Boolean(res.hasGroup || ctx.state.tgCtx?.chatInstance);
       myBestScore = res.myBest?.score || 0;
       q('#tr-best-hud').textContent = formatNum(myBestScore);
       q('#tr-day-label').textContent = dayKey;
@@ -1248,6 +1346,7 @@ export function mountTurboApp(container, ctx) {
       soundEngine.stopEngineSound();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('visibilitychange', onVisChange);
     },
   };
 }
