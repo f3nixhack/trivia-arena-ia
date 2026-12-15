@@ -414,7 +414,7 @@ export function mountMazeApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Fénix Solar PRO · Sin anuncios',
-              perk: 'Todas las skins neón desbloqueadas y cero anuncios en las 16 apps.',
+              perk: 'Todas las skins neón desbloqueadas y cero anuncios en las 17 apps.',
             })
           : ''
       }

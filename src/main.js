@@ -224,7 +224,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -258,6 +258,9 @@ async function openApp(appId, param = null) {
     } else if (valid === 'radio') {
       const mod = await import('./apps/radio/index.js');
       appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
+    } else if (valid === 'snake') {
+      const mod = await import('./apps/snake/index.js');
+      appState.activeInstance = mod.mountSnakeApp(viewport, sharedCtx);
     } else if (valid === 'freedom') {
       const mod = await import('./apps/freedom/index.js');
       appState.activeInstance = mod.mountFreedomApp(viewport, sharedCtx);

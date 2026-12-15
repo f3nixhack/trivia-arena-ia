@@ -375,6 +375,69 @@ export const FREEDOM_HEROES = {
   },
 };
 
+export const SNAKE_SKINS = {
+  emerald_cyber: {
+    id: 'emerald_cyber',
+    name: 'Cobra Esmeralda',
+    tag: 'Clásica',
+    priceCoins: 0,
+    proFree: true,
+    head: '#34D399',
+    bodyA: '#10B981',
+    bodyB: '#059669',
+    belly: '#A7F3D0',
+    glow: '#34D399',
+  },
+  sapphire_tron: {
+    id: 'sapphire_tron',
+    name: 'Víbora Tron',
+    tag: 'Neón 2.5D',
+    priceCoins: 150,
+    proFree: true,
+    head: '#7DD3FC',
+    bodyA: '#38BDF8',
+    bodyB: '#0284C7',
+    belly: '#E0F2FE',
+    glow: '#22D3EE',
+  },
+  magma_viper: {
+    id: 'magma_viper',
+    name: 'Mamba Magma',
+    tag: 'Brasa 3D',
+    priceCoins: 300,
+    proFree: true,
+    head: '#FB923C',
+    bodyA: '#EF4444',
+    bodyB: '#991B1B',
+    belly: '#FDE047',
+    glow: '#F97316',
+  },
+  golden_3310: {
+    id: 'golden_3310',
+    name: 'Nokia 3310 Gold',
+    tag: 'Retro Lujo',
+    priceCoins: 450,
+    proFree: true,
+    head: '#FEF08A',
+    bodyA: '#FACC15',
+    bodyB: '#B45309',
+    belly: '#FEF9C3',
+    glow: '#FACC15',
+  },
+  fenix_prism: {
+    id: 'fenix_prism',
+    name: 'Dragón Fénix',
+    tag: 'PRO · Prisma',
+    priceCoins: 750,
+    proFree: true,
+    head: '#F472B6',
+    bodyA: '#A855F7',
+    bodyB: '#06B6D4',
+    belly: '#FDE047',
+    glow: '#E879F9',
+  },
+};
+
 export const CHECKIN_REWARDS = [
   { day: 1, coins: 30, label: '+30 ⚡' },
   { day: 2, coins: 50, label: '+50 ⚡' },
@@ -577,6 +640,14 @@ export function formatPublicProfile(user) {
       if (isPro) {
         base.add('magnate');
         base.add('tycoon');
+      }
+      return [...base];
+    })(),
+    snakeSkin: user.snake_skin || 'emerald_cyber',
+    snakeUnlocked: (() => {
+      const base = new Set(Array.isArray(user.snake_unlocked) ? user.snake_unlocked : ['emerald_cyber']);
+      if (isPro) {
+        Object.keys(SNAKE_SKINS).forEach((k) => base.add(k));
       }
       return [...base];
     })(),

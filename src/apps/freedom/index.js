@@ -1467,7 +1467,7 @@ export function mountFreedomApp(container, ctx) {
           !p.isPro
             ? renderProBannerHtml({
                 headline: 'Los 4 Héroes + Continue Ilimitado · PRO',
-                perk: 'Destrabá a El León, Arquitecto Azul, Magnate X y El Tycoon en las 16 apps.',
+                perk: 'Destrabá a El León, Arquitecto Azul, Magnate X y El Tycoon en las 17 apps.',
               })
             : ''
         }

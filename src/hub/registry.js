@@ -1,8 +1,22 @@
 /**
- * Registro declarativo de las 16 apps de F3nix Hub.
+ * Registro declarativo de las 17 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
+  {
+    id: 'snake',
+    name: 'Viper Neo 2.5D',
+    shortName: 'Viper Neo',
+    category: 'game',
+    categoryLabel: '2.5D · Viborita Clásica',
+    icon: '🐍',
+    badge: '🆕 VIBORITA 2.5D',
+    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
+    cardClass: 'glass-snake',
+    accentGrad: 'from-emerald-400 via-teal-400 to-cyan-400',
+    themeHex: '#04120E',
+    tagline: 'La clásica viborita de celular ahora en perspectiva 2.5D: Paredes, Sin Bordes, 5 Laberintos, Turbo y 5 Skins.',
+  },
   {
     id: 'freedom',
     name: 'Golden Freedom 2086',

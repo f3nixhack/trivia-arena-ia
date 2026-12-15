@@ -247,7 +247,7 @@ export function mountPhoenixApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Solar Fénix PRO · Triple Disparo Base',
-              perk: 'Desbloqueá todas las naves del hangar y jugá sin anuncios en las 16 apps.',
+              perk: 'Desbloqueá todas las naves del hangar y jugá sin anuncios en las 17 apps.',
             })
           : ''
       }
