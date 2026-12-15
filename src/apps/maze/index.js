@@ -347,20 +347,25 @@ export function mountMazeApp(container, ctx) {
     addFloat,
     getSkin: activeSkin,
     onStatsChange(st) {
-      if (playMode !== 'infinite256') return;
+      if (playMode !== 'infinite256' || unmounted) return;
       score = st.score;
       level = st.level;
       lives = st.lives;
-      q('#mz-name-hud').textContent = st.title;
-      q('#mz-lives-hud').textContent = '💛'.repeat(Math.max(0, lives)) || '💀';
+      const nameEl = q('#mz-name-hud');
+      const livesEl = q('#mz-lives-hud');
       const pwEl = q('#mz-power-hud');
-      if (st.powerLabel) {
-        pwEl.textContent = st.powerLabel;
-        pwEl.classList.remove('hidden');
-      } else {
-        pwEl.classList.add('hidden');
+      const scoreEl = q('#mz-score-hud');
+      if (nameEl) nameEl.textContent = st.title;
+      if (livesEl) livesEl.textContent = '💛'.repeat(Math.max(0, lives)) || '💀';
+      if (pwEl) {
+        if (st.powerLabel) {
+          pwEl.textContent = st.powerLabel;
+          pwEl.classList.remove('hidden');
+        } else {
+          pwEl.classList.add('hidden');
+        }
       }
-      q('#mz-score-hud').textContent = formatNum(score);
+      if (scoreEl) scoreEl.textContent = formatNum(score);
     },
     onFinish(res) {
       score = res.score;

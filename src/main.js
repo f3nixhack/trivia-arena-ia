@@ -305,8 +305,31 @@ async function openApp(appId, param = null) {
       appState.activeInstance = mod.mountRunnerApp(viewport, sharedCtx);
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
+    try {
+      sessionStorage.removeItem(`f3nix_chunk_reload_${valid}`);
+    } catch {}
   } catch (err) {
     console.error('[Error cargando app]', valid, err);
+    const errMsg = String(err?.message || err || '');
+    const isStaleChunk =
+      /dynamically imported module|module script failed|ChunkLoadError|Failed to fetch|Load failed/i.test(errMsg);
+    const reloadKey = `f3nix_chunk_reload_${valid}`;
+    let alreadyReloaded = false;
+    try {
+      alreadyReloaded = Boolean(sessionStorage.getItem(reloadKey));
+    } catch {}
+
+    if (isStaleChunk && !alreadyReloaded) {
+      try {
+        sessionStorage.setItem(reloadKey, '1');
+      } catch {}
+      showToast('Actualizando a la última versión...', '🔄');
+      const u = new URL(window.location.href);
+      u.searchParams.set('app', valid);
+      u.searchParams.set('_v', String(Date.now()));
+      window.location.replace(u.toString());
+      return;
+    }
     showToast('Error cargando la aplicación.', '⚠️');
     if (valid !== 'hub') openApp('hub');
   }
