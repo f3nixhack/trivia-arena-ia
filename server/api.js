@@ -187,6 +187,7 @@ function formatQuorumState(event, members) {
       paymentAlias: event.payment_alias || '',
       creatorId: event.creator_id,
       creatorName: event.creator_name,
+      expiresAt: event.expires_at || null,
       createdAt: event.created_at,
     },
     members: members.map((m) => ({
@@ -1084,6 +1085,24 @@ async function routeApiRequest(request, env = {}) {
     const totalCost = Math.max(0, Math.min(100000000, Math.round(Number(body.totalCost || 0))));
     const creatorName = safeSlice(body.creatorName || user.first_name, 24) || 'Organizador';
 
+    // Expiración real al finalizar el día calendario elegido en la zona horaria del organizador
+    let expiresAt = null;
+    const rawDateStr = String(body.dateStr || '').trim();
+    const tzOffsetMin = Number.isFinite(Number(body.tzOffsetMin))
+      ? Math.max(-720, Math.min(840, Number(body.tzOffsetMin)))
+      : 180; // default UTC-3 ART
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDateStr)) {
+      const [yy, mm, dd] = rawDateStr.split('-').map(Number);
+      const endOfDayMs = Date.UTC(yy, mm - 1, dd, 23, 59, 59, 999) + tzOffsetMin * 60000;
+      if (endOfDayMs <= Date.now()) {
+        return json({ ok: false, error: 'Esa fecha ya pasó. Elegí hoy o un día próximo.' }, 400);
+      }
+      expiresAt = new Date(endOfDayMs).toISOString();
+    } else {
+      const fallbackMs = Date.now() + 36 * 3600 * 1000;
+      expiresAt = new Date(fallbackMs).toISOString();
+    }
+
     const code = 'Q' + generateRoomCode(5);
     const event = await store.createQuorumEvent({
       code,
@@ -1098,6 +1117,7 @@ async function routeApiRequest(request, env = {}) {
       creatorId: user.telegram_id,
       creatorName,
       chatInstance: body.chatInstance || auth.chatInstance || null,
+      expiresAt,
     });
 
     // Anotar automáticamente al creador como 1er titular confirmado
@@ -1132,6 +1152,16 @@ async function routeApiRequest(request, env = {}) {
     if (!event) {
       return json({ ok: false, error: 'Evento de Quórum no encontrado. Verificá el código.' }, 404);
     }
+    if (event._expired) {
+      return json(
+        {
+          ok: false,
+          code: 'QUORUM_EXPIRED',
+          error: 'Este evento ya pasó y se cerró automáticamente al terminar su fecha.',
+        },
+        410
+      );
+    }
     const members = await store.getQuorumMembers(event.code);
     return json({
       ok: true,
@@ -1139,11 +1169,34 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
+  if (method === 'DELETE' && quorumGetMatch) {
+    const code = quorumGetMatch[1].toUpperCase();
+    const event = await store.getQuorumEvent(code);
+    if (!event || event._expired) {
+      return json({ ok: true, deleted: true });
+    }
+    if (event.creator_id !== user.telegram_id) {
+      return json({ ok: false, error: 'Solo quien creó la lista puede borrarla antes de su fecha.' }, 403);
+    }
+    await store.deleteQuorumEvent(code);
+    return json({ ok: true, deleted: true });
+  }
+
   const quorumRsvpMatch = path.match(/^\/api\/quorum\/events\/([a-zA-Z0-9_-]+)\/rsvp$/);
   if (method === 'POST' && quorumRsvpMatch) {
     const code = quorumRsvpMatch[1].toUpperCase();
     const event = await store.getQuorumEvent(code);
     if (!event) return json({ ok: false, error: 'Evento no encontrado.' }, 404);
+    if (event._expired) {
+      return json(
+        {
+          ok: false,
+          code: 'QUORUM_EXPIRED',
+          error: 'Este evento ya pasó y cerró automáticamente.',
+        },
+        410
+      );
+    }
 
     const body = await readJsonBody(request);
     const desired = ['confirmed', 'waitlist', 'declined'].includes(body.status) ? body.status : 'confirmed';
@@ -1202,7 +1255,9 @@ async function routeApiRequest(request, env = {}) {
   if (method === 'POST' && quorumPaidMatch) {
     const code = quorumPaidMatch[1].toUpperCase();
     const event = await store.getQuorumEvent(code);
-    if (!event) return json({ ok: false, error: 'Evento no encontrado.' }, 404);
+    if (!event || event._expired) {
+      return json({ ok: false, error: 'Este evento ya cerró o no existe.' }, 410);
+    }
 
     const body = await readJsonBody(request);
     const targetUserId = String(body.targetUserId || user.telegram_id);

@@ -931,7 +931,43 @@ export function createStore(env) {
     );
   }
 
+function isQuorumExpired(ev, nowMs = Date.now()) {
+  if (!ev) return true;
+  if (ev.expires_at) {
+    const expMs = new Date(ev.expires_at).getTime();
+    if (!Number.isNaN(expMs)) return expMs <= nowMs;
+  }
+  // Eventos antiguos previos a migración 010: vencen a las 48h de creados
+  if (ev.created_at) {
+    const createdMs = new Date(ev.created_at).getTime();
+    if (!Number.isNaN(createdMs) && nowMs - createdMs > 48 * 3600 * 1000) {
+      return true;
+    }
+  }
+  return false;
+}
+
   // ---- QUÓRUM EXPRESS ----
+  async function purgeExpiredQuorumEvents() {
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      for (const [code, ev] of mem.quorumEvents.entries()) {
+        if (isQuorumExpired(ev, nowMs)) {
+          mem.quorumEvents.delete(code);
+          mem.quorumMembers = mem.quorumMembers.filter((m) => m.event_code !== code);
+        }
+      }
+      return;
+    }
+    try {
+      await sbFetch(env, `quorum_events?expires_at=not.is.null&expires_at=lte.${encodeURIComponent(nowIso)}`, {
+        method: 'DELETE',
+      });
+    } catch {}
+  }
+
   async function createQuorumEvent(ev) {
     const record = {
       code: ev.code,
@@ -946,6 +982,7 @@ export function createStore(env) {
       creator_id: ev.creatorId,
       creator_name: ev.creatorName,
       chat_instance: ev.chatInstance || null,
+      expires_at: ev.expiresAt || null,
       created_at: new Date().toISOString(),
     };
     if (!useSupabase) {
@@ -960,12 +997,39 @@ export function createStore(env) {
     return rows?.[0] || record;
   }
 
+  async function deleteQuorumEvent(code) {
+    const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!clean) return false;
+    if (!useSupabase) {
+      const mem = getMemoryStore();
+      mem.quorumEvents.delete(clean);
+      mem.quorumMembers = mem.quorumMembers.filter((m) => m.event_code !== clean);
+      return true;
+    }
+    await sbFetch(env, `quorum_events?code=eq.${encodeURIComponent(clean)}`, {
+      method: 'DELETE',
+    });
+    return true;
+  }
+
   async function getQuorumEvent(code) {
     const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (!clean) return null;
-    if (!useSupabase) return getMemoryStore().quorumEvents.get(clean) || null;
+    if (!useSupabase) {
+      const ev = getMemoryStore().quorumEvents.get(clean) || null;
+      if (ev && isQuorumExpired(ev)) {
+        await deleteQuorumEvent(clean);
+        return { ...ev, _expired: true };
+      }
+      return ev;
+    }
     const rows = await sbFetch(env, `quorum_events?code=eq.${encodeURIComponent(clean)}&select=*&limit=1`);
-    return rows?.[0] || null;
+    const ev = rows?.[0] || null;
+    if (ev && isQuorumExpired(ev)) {
+      await deleteQuorumEvent(clean).catch(() => {});
+      return { ...ev, _expired: true };
+    }
+    return ev;
   }
 
   async function getQuorumMembers(eventCode) {
@@ -1006,18 +1070,23 @@ export function createStore(env) {
   }
 
   async function listRecentQuorumEvents(chatInstance, userId) {
+    await purgeExpiredQuorumEvents();
+    const nowMs = Date.now();
     if (!useSupabase) {
       return [...getMemoryStore().quorumEvents.values()]
-        .filter((e) => (chatInstance && e.chat_instance === chatInstance) || e.creator_id === userId)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .slice(0, 6);
+        .filter((e) => !isQuorumExpired(e, nowMs) && ((chatInstance && e.chat_instance === chatInstance) || e.creator_id === userId))
+        .sort((a, b) => (a.expires_at || a.created_at).localeCompare(b.expires_at || b.created_at))
+        .slice(0, 8);
     }
     const filter = chatInstance
       ? `or=(chat_instance.eq.${encodeURIComponent(chatInstance)},creator_id.eq.${encodeURIComponent(userId)})`
       : `creator_id=eq.${encodeURIComponent(userId)}`;
-    return (
-      (await sbFetch(env, `quorum_events?${filter}&select=*&order=created_at.desc&limit=6`)) || []
-    );
+    const rows =
+      (await sbFetch(env, `quorum_events?${filter}&select=*&order=created_at.desc&limit=16`)) || [];
+    return rows
+      .filter((e) => !isQuorumExpired(e, nowMs))
+      .sort((a, b) => (a.expires_at || a.created_at).localeCompare(b.expires_at || b.created_at))
+      .slice(0, 8);
   }
 
   // ---- ROOF RUNNER ----
@@ -1668,6 +1737,7 @@ export function createStore(env) {
     saveEscudoScan,
     getUserEscudoHistory,
     createQuorumEvent,
+    deleteQuorumEvent,
     getQuorumEvent,
     getQuorumMembers,
     upsertQuorumMember,

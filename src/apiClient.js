@@ -113,6 +113,9 @@ export const api = {
   getQuorumEvent(code) {
     return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}`, { method: 'GET' });
   },
+  deleteQuorumEvent(code) {
+    return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  },
   rsvpQuorum(code, payload) {
     return apiRequest(`/api/quorum/events/${encodeURIComponent(code)}/rsvp`, {
       method: 'POST',

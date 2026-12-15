@@ -15,14 +15,75 @@ const CATEGORIES = {
   viaje: { label: 'Viaje', icon: '✈️', defaultSpots: 5 },
 };
 
+const WEEKDAYS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+function toLocalDateInput(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addLocalDays(days) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function getNextWeekdayDate(targetDow) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const diff = (targetDow - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function formatHumanDate(dateStr, timeStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return '';
+  const [y, m, dd] = dateStr.split('-').map(Number);
+  const d = new Date(y, m - 1, dd, 12, 0, 0);
+  const dow = WEEKDAYS_SHORT[d.getDay()];
+  const todayStr = toLocalDateInput(new Date());
+  const tomorrowStr = toLocalDateInput(addLocalDays(1));
+  const prefix = dateStr === todayStr ? 'Hoy' : dateStr === tomorrowStr ? 'Mañana' : dow;
+  const datePart = `${prefix} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  return timeStr ? `${datePart} · ${timeStr}hs` : datePart;
+}
+
+function formatExpiryBadge(expiresAt) {
+  if (!expiresAt) return null;
+  const msLeft = new Date(expiresAt).getTime() - Date.now();
+  if (Number.isNaN(msLeft) || msLeft <= 0) return 'Cerrando';
+  const days = Math.floor(msLeft / 86400000);
+  if (days <= 0) return '⏳ Hoy · borra 23:59';
+  if (days === 1) return '⏳ Mañana';
+  return `⏳ En ${days} días`;
+}
+
 export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
   let view = 'home'; // 'home' | 'event'
   let selectedCategory = 'futbol';
   let recentEvents = [];
   let currentData = null;
+  let confirmDelete = false;
 
   function renderHome() {
     view = 'home';
+    const todayIso = toLocalDateInput(new Date());
+    const tomorrowIso = toLocalDateInput(addLocalDays(1));
+    const nextFriday = getNextWeekdayDate(5);
+    const fridayIso = toLocalDateInput(nextFriday);
+    const nextSat = getNextWeekdayDate(6);
+    const satIso = toLocalDateInput(nextSat);
+    const defaultDate = fridayIso !== todayIso ? fridayIso : tomorrowIso;
+
+    const presets = [
+      { label: 'Hoy', date: todayIso },
+      { label: 'Mañana', date: tomorrowIso },
+      { label: fridayIso === todayIso ? 'Próx. Vie' : 'Viernes', date: fridayIso === todayIso ? toLocalDateInput(addLocalDays(7)) : fridayIso },
+      { label: 'Sábado', date: satIso },
+    ];
     container.innerHTML = `
       <div class="screen-enter flex-1 flex flex-col gap-3.5">
         <!-- Header Quórum -->
@@ -60,12 +121,33 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
             <input id="q-title" type="text" maxlength="60" placeholder="Ej. Fútbol 5 Jueves · Asado en lo de Lucas"
               class="w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-slate-500 outline-none" />
 
-            <div class="grid grid-cols-2 gap-2">
-              <input id="q-date" type="text" maxlength="40" placeholder="Cuándo (ej. Jue 20:00)"
-                class="w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-3 py-2.5 text-xs font-semibold text-white placeholder-slate-500 outline-none" />
-              <input id="q-location" type="text" maxlength="60" placeholder="Lugar (ej. Cancha Norte)"
-                class="w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-3 py-2.5 text-xs font-semibold text-white placeholder-slate-500 outline-none" />
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[10px] font-bold uppercase text-slate-400 shrink-0">📅 Fecha</label>
+                <div class="flex items-center gap-1 flex-wrap justify-end">
+                  ${presets
+                    .map(
+                      (pr) => `
+                    <button type="button" data-q-preset="${pr.date}"
+                      class="px-1.5 py-0.5 rounded-md bg-white/8 hover:bg-emerald-500/25 border border-white/10 text-[9px] font-extrabold text-emerald-200 transition active:scale-95">
+                      ${pr.label}
+                    </button>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+              <div class="grid grid-cols-5 gap-2">
+                <input id="q-date-input" type="date" min="${todayIso}" value="${defaultDate}" style="color-scheme:dark"
+                  class="col-span-3 w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-3 py-2.5 text-xs font-semibold text-white outline-none" />
+                <input id="q-time-input" type="time" value="20:00" style="color-scheme:dark"
+                  class="col-span-2 w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white outline-none" />
+              </div>
+              <p class="text-[9px] text-emerald-300/80 font-semibold">⏳ Se elimina automáticamente al terminar el día elegido.</p>
             </div>
+
+            <input id="q-location" type="text" maxlength="60" placeholder="Lugar (ej. Cancha Norte)"
+              class="w-full bg-tg-bg/85 border border-slate-700/70 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder-slate-500 outline-none" />
 
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -100,13 +182,17 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
           </button>
         </div>
 
-        <!-- Listas recientes -->
+        <!-- Listas activas (desaparecen solas al terminar la fecha) -->
         <div id="q-recent-card" class="${recentEvents.length ? '' : 'hidden'} glass-card rounded-2xl p-3.5 space-y-2">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Tus listas recientes</span>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Listas activas</span>
+            <span class="text-[9px] font-bold text-emerald-300/80">Caducan al pasar la fecha</span>
+          </div>
           <div id="q-recent-list" class="space-y-1.5">
             ${recentEvents
               .map((ev) => {
                 const cat = CATEGORIES[ev.category] || CATEGORIES.futbol;
+                const expTag = formatExpiryBadge(ev.expires_at);
                 return `
                 <button type="button" data-open-quorum="${escapeHTML(ev.code)}"
                   class="q-recent-item w-full text-left px-3 py-2.5 rounded-xl bg-tg-bg/70 hover:bg-tg-card-hover border border-white/6 flex items-center justify-between gap-2 transition">
@@ -114,7 +200,7 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
                     <span class="text-lg shrink-0">${cat.icon}</span>
                     <div class="min-w-0">
                       <p class="text-xs font-extrabold text-white truncate">${escapeHTML(ev.title)}</p>
-                      <p class="text-[10px] text-slate-400 truncate">${escapeHTML(ev.event_date || 'Sin fecha')} · Código ${escapeHTML(ev.code)}</p>
+                      <p class="text-[10px] text-slate-400 truncate">${escapeHTML(ev.event_date || 'Sin fecha')}${expTag ? ` · ${expTag}` : ''} · ${escapeHTML(ev.code)}</p>
                     </div>
                   </div>
                   <span class="text-xs font-bold text-emerald-400 shrink-0">→</span>
@@ -153,6 +239,15 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
       });
     });
 
+    container.querySelectorAll('[data-q-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundEngine.play('click');
+        triggerHaptic('selection');
+        const dateEl = container.querySelector('#q-date-input');
+        if (dateEl) dateEl.value = btn.dataset.qPreset;
+      });
+    });
+
     container.querySelector('#q-create-btn').addEventListener('click', async () => {
       const title = container.querySelector('#q-title').value.trim();
       if (title.length < 3) {
@@ -160,13 +255,29 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
         ctx.showToast('Poné un título para el partido o salida', '✍️');
         return;
       }
+      const dateStr = container.querySelector('#q-date-input').value.trim();
+      const timeStr = container.querySelector('#q-time-input').value.trim();
+      if (!dateStr) {
+        triggerHaptic('warning');
+        ctx.showToast('Elegí una fecha en el calendario', '📅');
+        return;
+      }
+      if (dateStr < todayIso) {
+        triggerHaptic('warning');
+        ctx.showToast('Esa fecha ya pasó. Elegí hoy o un día próximo.', '📅');
+        return;
+      }
+      const eventDateLabel = formatHumanDate(dateStr, timeStr);
       soundEngine.play('click');
       triggerHaptic('medium');
       try {
         const res = await api.createQuorumEvent({
           title,
           category: selectedCategory,
-          eventDate: container.querySelector('#q-date').value.trim(),
+          dateStr,
+          timeStr,
+          tzOffsetMin: new Date().getTimezoneOffset(),
+          eventDate: eventDateLabel,
           location: container.querySelector('#q-location').value.trim(),
           maxSpots: Number(container.querySelector('#q-spots').value || 10),
           totalCost: Number(container.querySelector('#q-cost').value || 0),
@@ -176,8 +287,9 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
         });
         if (res.profile) ctx.updateProfile(res.profile);
         currentData = res;
+        confirmDelete = false;
         soundEngine.play('correct');
-        ctx.showToast('¡Lista creada! Compartila en tu grupo', '⚽');
+        ctx.showToast('¡Lista creada! Se cierra al terminar la fecha', (CATEGORIES[selectedCategory] || CATEGORIES.futbol).icon);
         renderEvent();
       } catch (err) {
         ctx.showToast(err.message, '⚠️');
@@ -200,10 +312,11 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
     try {
       const res = await api.getQuorumEvent(code);
       currentData = res;
+      confirmDelete = false;
       renderEvent();
     } catch (err) {
-      ctx.showToast(err.message, '⚠️');
-      renderHome();
+      ctx.showToast(err.message, err?.code === 'QUORUM_EXPIRED' ? '⏳' : '⚠️');
+      loadRecentAndHome();
     }
   }
 
@@ -234,6 +347,7 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
                   <span class="text-[10px] font-bold text-slate-300 bg-tg-bg/60 px-2 py-0.5 rounded-full">
                     ${escapeHTML(event.code)}
                   </span>
+                  ${event.expiresAt ? `<span class="text-[9px] font-extrabold text-amber-200 bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 rounded-full">${escapeHTML(formatExpiryBadge(event.expiresAt))}</span>` : ''}
                 </div>
                 <h2 class="font-display text-lg font-extrabold text-white mt-1.5 leading-tight">${escapeHTML(event.title)}</h2>
                 <p class="text-xs text-slate-300 mt-1">
@@ -401,6 +515,17 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
             <button id="q-copy-list-btn" type="button" class="py-2.5 rounded-xl glass-subtle text-xs font-bold text-slate-200">📋 Copiar texto</button>
             <button id="q-back-home-btn" type="button" class="py-2.5 rounded-xl glass-subtle text-xs font-bold text-slate-200">← Mis listas</button>
           </div>
+          ${
+            isCreator
+              ? `<button id="q-delete-btn" type="button" class="w-full py-2 rounded-xl border text-[11px] font-bold transition ${
+                  confirmDelete
+                    ? 'bg-rose-500 text-white border-rose-400'
+                    : 'bg-rose-500/10 border-rose-400/25 text-rose-300 hover:bg-rose-500/20'
+                }">
+                  ${confirmDelete ? '⚠️ Tocá de nuevo para confirmar borrado' : '🗑️ Borrar esta lista ahora'}
+                </button>`
+              : ''
+          }
         </div>
 
         ${
@@ -503,6 +628,29 @@ export function mountQuorumApp(container, ctx, { initialCode = null } = {}) {
       await copyToClipboard(`${text}\n${shareUrl}`);
       ctx.showToast('Lista copiada al portapapeles', '📋');
     });
+
+    const delBtn = container.querySelector('#q-delete-btn');
+    if (delBtn) {
+      delBtn.addEventListener('click', async () => {
+        if (!confirmDelete) {
+          confirmDelete = true;
+          soundEngine.play('click');
+          renderEvent();
+          return;
+        }
+        delBtn.disabled = true;
+        try {
+          await api.deleteQuorumEvent(event.code);
+          soundEngine.play('slide');
+          ctx.showToast('Lista borrada', '🗑️');
+          loadRecentAndHome();
+        } catch (err) {
+          confirmDelete = false;
+          ctx.showToast(err.message, '⚠️');
+          renderEvent();
+        }
+      });
+    }
   }
 
   async function loadRecentAndHome() {
