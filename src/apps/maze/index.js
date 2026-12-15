@@ -138,7 +138,7 @@ function hashDay(dayKey, len) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < dayKey.length; i += 1) {
     h ^= dayKey.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+    h = Math.imul(h, 16777619) >>> 0;
   }
   return h % len;
 }

@@ -206,7 +206,7 @@ function pickDailyHunterCases(dateKey) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedStr.length; i += 1) {
     h ^= seedStr.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+    h = Math.imul(h, 16777619) >>> 0;
   }
   const scams = HUNTER_BANK.filter((c) => !c.isLegit);
   const legits = HUNTER_BANK.filter((c) => c.isLegit);
