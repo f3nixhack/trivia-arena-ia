@@ -1,9 +1,9 @@
 /**
- * Módulo #12 de F3nix Hub: 👻 CYBER MAZE 82 (Estilo Pac-Man Cyberpunk 60fps con Dash).
- * - 3 Laberintos Diarios sincronizados con túneles warp laterales y pastillas de sobrecarga (200→400→800→1600!).
- * - Swipes con turn buffering inteligente + cruceta táctil + teclado (nunca se traba en esquinas).
- * - 4 Fantasmas con IA clásica distinta (Perseguidor, Emboscador, Flanqueador, Impredecible).
- * - Botón ⚡ DASH de escape + Skins Neón + Revivir con Super-Pastilla activa + x2 Coins (Adsgram / PRO).
+ * Módulo #12 de F3nix Hub: 👻 CYBER MAZE 82 · EDICIÓN PAC-MAN 256 (Infinito + Clásico 1–256).
+ * - Modo 256 Infinito: laberinto vertical sin fin por Sectores (1..256+), Glitch 256 avanzando
+ *   desde abajo, cadena 256 pastillas, 6 Power-Ups (Láser, Bomba, Tornado, Congelar, Imán, Gigante),
+ *   frutas multiplicadoras (×2..×6) y 6 fantasmas (Blinky, Pinky, Inky, Clyde, Funky y Spunky).
+ * - Modo Clásico 1–256: 6 laberintos rotativos progresivos, 8 frutas arcade y Nivel 256 Glitch.
  */
 import { api } from '../../apiClient.js';
 import { soundEngine } from '../../audio.js';
@@ -17,122 +17,20 @@ import {
   renderLeaderboardScopeToggleHtml,
 } from '../../core/monetize.js';
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
-
-const COLS = 19;
-const ROWS = 21;
-const TILE = 19;
-const W = COLS * TILE; // 361
-const H = ROWS * TILE; // 399
-
-const MAZES = [
-  {
-    name: '🌆 Sector Neón 82',
-    wallColor: '#38BDF8',
-    wallFill: '#0C1E38',
-    grid: [
-      '###################',
-      '#........#........#',
-      '#o##.###.#.###.##o#',
-      '#.................#',
-      '#.##.#.#####.#.##.#',
-      '#....#...#...#....#',
-      '####.### # ###.####',
-      '####.#       #.####',
-      '####.# ##G## #.####',
-      '    .  #   #  .    ',
-      '####.# ##### #.####',
-      '####.#       #.####',
-      '####.# ##### #.####',
-      '#........#........#',
-      '#.##.###.#.###.##.#',
-      '#o.#..... .....#.o#',
-      '##.#.#.#####.#.#.##',
-      '#....#...#...#....#',
-      '#.######.#.######.#',
-      '#.................#',
-      '###################',
-    ],
-  },
-  {
-    name: '⚡ Matriz Synthwave',
-    wallColor: '#E879F9',
-    wallFill: '#241038',
-    grid: [
-      '###################',
-      '#o.......#.......o#',
-      '#.##.###.#.###.##.#',
-      '#.................#',
-      '#.##.#.#####.#.##.#',
-      '#....#...#...#....#',
-      '####.### # ###.####',
-      '####.#       #.####',
-      '####.# ##G## #.####',
-      '    .  #   #  .    ',
-      '####.# ##### #.####',
-      '####.#       #.####',
-      '####.# ##### #.####',
-      '#....#...#...#....#',
-      '#.##.###.#.###.##.#',
-      '#........ ........#',
-      '#.##.#.#####.#.##.#',
-      '#o...#...#...#...o#',
-      '#.###.##.#.##.###.#',
-      '#.................#',
-      '###################',
-    ],
-  },
-  {
-    name: '🔋 Bóveda Esmeralda',
-    wallColor: '#34D399',
-    wallFill: '#0B2B26',
-    grid: [
-      '###################',
-      '#.................#',
-      '#o##.##.###.##.##o#',
-      '#....#.......#....#',
-      '#.##.#.#####.#.##.#',
-      '#....#...#...#....#',
-      '####.### # ###.####',
-      '####.#       #.####',
-      '####.# ##G## #.####',
-      '    .  #   #  .    ',
-      '####.# ##### #.####',
-      '####.#       #.####',
-      '####.# ##### #.####',
-      '#........#........#',
-      '#.##.##.###.##.##.#',
-      '#o.#..... .....#.o#',
-      '##.#.#.#####.#.#.##',
-      '#....#...#...#....#',
-      '#.##.###.#.###.##.#',
-      '#.................#',
-      '###################',
-    ],
-  },
-];
-
-const DEFAULT_SKINS = [
-  { id: 'cyber', name: 'Gold 82', tag: 'Clásico', priceCoins: 0, proFree: true, color: '#FACC15', glow: '#FDE047' },
-  { id: 'tron', name: 'Cian Tron', tag: 'Neón', priceCoins: 150, proFree: true, color: '#22D3EE', glow: '#67E8F9' },
-  { id: 'plasma', name: 'Magenta', tag: 'Synth', priceCoins: 250, proFree: true, color: '#F472B6', glow: '#EC4899' },
-  { id: 'matrix', name: 'Matrix', tag: 'Hacker', priceCoins: 400, proFree: true, color: '#34D399', glow: '#10B981' },
-  { id: 'phoenix_pro', name: 'Fénix PRO', tag: 'PRO', priceCoins: 800, proFree: true, color: '#FB923C', glow: '#FDE047' },
-];
-
-const DIRS = {
-  left: { x: -1, y: 0, angle: Math.PI },
-  right: { x: 1, y: 0, angle: 0 },
-  up: { x: 0, y: -1, angle: -Math.PI / 2 },
-  down: { x: 0, y: 1, angle: Math.PI / 2 },
-};
-const DIR_LIST = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
-
-function oppositeDir(d) {
-  if (d === DIRS.left) return DIRS.right;
-  if (d === DIRS.right) return DIRS.left;
-  if (d === DIRS.up) return DIRS.down;
-  return DIRS.up;
-}
+import {
+  COLS,
+  ROWS,
+  TILE,
+  W,
+  H,
+  MAZES,
+  CLASSIC_FRUITS,
+  DEFAULT_SKINS,
+  DIRS,
+  DIR_LIST,
+  oppositeDir,
+} from './data.js';
+import { createInfinite256Engine } from './infinite256.js';
 
 function hashDay(dayKey, len) {
   let h = 2166136261 >>> 0;
@@ -154,6 +52,7 @@ export function mountMazeApp(container, ctx) {
   let myBestScore = 0;
 
   let phase = 'ready'; // ready | playing | paused | gameover
+  let playMode = 'infinite256'; // infinite256 | classic
   let rafId = null;
   let lastTs = 0;
   let unmounted = false;
@@ -201,6 +100,7 @@ export function mountMazeApp(container, ctx) {
   }
 
   function loadLevelMap() {
+    mazeTemplate = MAZES[(hashDay(dayKey, MAZES.length) + Math.max(0, level - 1)) % MAZES.length];
     grid = mazeTemplate.grid.map((row) => row.split(''));
     pelletsLeft = 0;
     for (let r = 0; r < ROWS; r += 1) {
@@ -329,17 +229,29 @@ export function mountMazeApp(container, ctx) {
         </div>
 
         <!-- Overlay Inicio -->
-        <div id="mz-overlay-ready" class="absolute inset-0 bg-black/68 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center space-y-3">
-          <span class="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-cyan-500/25 text-cyan-200 border border-cyan-400/45">
-            👻 CYBER ARCADE · LABERINTO DIARIO
+        <div id="mz-overlay-ready" class="absolute inset-0 bg-black/76 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center space-y-2.5">
+          <span class="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-cyan-500/25 text-cyan-200 border border-cyan-400/45">
+            👻 PAC-MAN 256 · NIVEL INFINITO
           </span>
           <h2 class="font-display text-2xl font-black text-white leading-none">CYBER MAZE 82</h2>
-          <p class="text-xs text-slate-200 max-w-[260px] leading-snug">
-            Deslizá antes de cada esquina (giro automático inteligente). Comé orbes para devorar fantasmas (<strong>200→1600!</strong>) y usá <strong>⚡ DASH</strong> para escapar.
+          <div class="grid grid-cols-2 gap-1.5 w-full max-w-[280px]">
+            <button type="button" data-mz-mode="infinite256"
+              class="p-2 rounded-xl border text-left transition bg-cyan-500/25 border-cyan-400 text-white shadow">
+              <div class="text-[11px] font-black">♾️ 256 INFINITO</div>
+              <div class="text-[9px] text-cyan-100/85 leading-tight mt-0.5">Glitch 256 + Cadena 256 + Láser/Tornado</div>
+            </button>
+            <button type="button" data-mz-mode="classic"
+              class="p-2 rounded-xl border text-left transition bg-white/5 border-white/15 text-slate-300">
+              <div class="text-[11px] font-black">🏰 CLÁSICO 1–256</div>
+              <div class="text-[9px] text-slate-400 leading-tight mt-0.5">6 Laberintos rotativos y Nivel 256</div>
+            </button>
+          </div>
+          <p id="mz-mode-desc" class="text-[11px] text-slate-200 max-w-[270px] leading-snug">
+            Subí infinitamente huyendo del <strong>Glitch 256</strong>, juntá <strong>256 pastillas seguidas</strong> y activá Láser, Bomba, Tornado e Imán.
           </p>
           <button id="mz-start-btn" type="button"
-            class="btn-hero-maze px-7 py-3.5 rounded-2xl text-slate-950 font-display font-black text-sm shadow-xl active:scale-95 transition">
-            👾 ENTRAR AL LABERINTO
+            class="btn-hero-maze px-7 py-3 rounded-2xl text-slate-950 font-display font-black text-sm shadow-xl active:scale-95 transition">
+            ▶ JUGAR PAC-MAN 256
           </button>
         </div>
 
@@ -431,14 +343,44 @@ export function mountMazeApp(container, ctx) {
   canvas.height = H * dpr;
   c2d.scale(dpr, dpr);
 
+  const inf256 = createInfinite256Engine({
+    addFloat,
+    getSkin: activeSkin,
+    onStatsChange(st) {
+      if (playMode !== 'infinite256') return;
+      score = st.score;
+      level = st.level;
+      lives = st.lives;
+      q('#mz-name-hud').textContent = st.title;
+      q('#mz-lives-hud').textContent = '💛'.repeat(Math.max(0, lives)) || '💀';
+      const pwEl = q('#mz-power-hud');
+      if (st.powerLabel) {
+        pwEl.textContent = st.powerLabel;
+        pwEl.classList.remove('hidden');
+      } else {
+        pwEl.classList.add('hidden');
+      }
+      q('#mz-score-hud').textContent = formatNum(score);
+    },
+    onFinish(res) {
+      score = res.score;
+      level = res.level;
+      endGame(res.detail);
+    },
+  });
+  inf256.attachCanvasContext(c2d);
+
   function addFloat(tileX, tileY, text, color = '#67E8F9') {
     floatTexts.push({ x: (tileX + 0.5) * TILE, y: (tileY + 0.5) * TILE, text, color, life: 0.9, maxLife: 0.9 });
   }
 
   function syncHud() {
+    if (playMode === 'infinite256') return;
     q('#mz-name-hud').textContent = `${mazeTemplate.name} · NV.${level}`;
     q('#mz-lives-hud').textContent = '💛'.repeat(Math.max(0, lives)) || '💀';
-    q('#mz-power-hud').classList.toggle('hidden', frightTimer <= 0);
+    const pwEl = q('#mz-power-hud');
+    pwEl.textContent = '⚡ SOBRECARGA';
+    pwEl.classList.toggle('hidden', frightTimer <= 0);
     q('#mz-score-hud').textContent = formatNum(score);
     const dashBtn = q('#mz-dash-btn');
     if (dashBtn) {
@@ -448,6 +390,10 @@ export function mountMazeApp(container, ctx) {
   }
 
   function queueDir(dirKey) {
+    if (playMode === 'infinite256') {
+      inf256.queueDir(dirKey);
+      return;
+    }
     const d = DIRS[dirKey];
     if (!d) return;
     runner.nextDir = d;
@@ -458,7 +404,12 @@ export function mountMazeApp(container, ctx) {
   }
 
   function triggerDash() {
-    if (phase !== 'playing' || runner.dashCd > 0) return;
+    if (phase !== 'playing') return;
+    if (playMode === 'infinite256') {
+      inf256.triggerDash();
+      return;
+    }
+    if (runner.dashCd > 0) return;
     runner.dashTimer = 0.65;
     runner.dashCd = 7.5;
     soundEngine.play('nitro');
@@ -479,7 +430,11 @@ export function mountMazeApp(container, ctx) {
     usedRevive = false;
     runner.dashCd = 0;
     floatTexts = [];
-    loadLevelMap();
+    if (playMode === 'infinite256') {
+      inf256.reset();
+    } else {
+      loadLevelMap();
+    }
     phase = 'playing';
     q('#mz-overlay-ready').classList.add('hidden');
     q('#mz-overlay-over').classList.add('hidden');
@@ -488,6 +443,7 @@ export function mountMazeApp(container, ctx) {
     q('#mz-pause-btn').textContent = '⏸';
     syncHud();
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function setPaused(nextPaused) {
@@ -503,15 +459,23 @@ export function mountMazeApp(container, ctx) {
     }
   }
 
-  function endGame() {
+  function endGame(customDetail = null) {
     phase = 'gameover';
     q('#mz-pause-btn').classList.add('hidden');
     q('#mz-overlay-pause').classList.add('hidden');
     soundEngine.play('crash');
     triggerHaptic('error');
+    const detailText =
+      customDetail ||
+      (playMode === 'infinite256'
+        ? `Sector ${level} · Modo 256`
+        : `Nivel ${level} · ${mazeTemplate.name}`);
     q('#mz-over-score').textContent = formatNum(score);
-    q('#mz-over-meta').textContent = `Nivel ${level} · guardando...`;
+    q('#mz-over-meta').textContent = `${playMode === 'infinite256' ? 'Sector' : 'Nivel'} ${level} · guardando...`;
     q('#mz-revive-btn').classList.toggle('hidden', usedRevive);
+    q('#mz-revive-btn').textContent = ctx.state.profile?.isPro
+      ? '⭐ Revivir PRO con Super-Pastilla'
+      : '🎬 Revivir con Super-Pastilla Activa (15s)';
     q('#mz-double-btn').classList.add('hidden');
     q('#mz-overlay-over').classList.remove('hidden');
 
@@ -519,7 +483,7 @@ export function mountMazeApp(container, ctx) {
       .submitArcadeRun('maze', {
         score,
         waveOrLevel: level,
-        detail: `Nivel ${level} · ${mazeTemplate.name}`,
+        detail: detailText,
         skinId: activeSkin().id,
         playerName: ctx.getPlayerName(),
         chatInstance: ctx.state.tgCtx?.chatInstance,
@@ -535,10 +499,12 @@ export function mountMazeApp(container, ctx) {
           q('#mz-best-hud').textContent = formatNum(myBestScore);
           if (score >= 1500) launchConfetti({ particleCount: 45 });
         }
-        q('#mz-over-meta').textContent = `Nivel ${level} · +${res.coinsAward || 0} ⚡ Coins`;
-        attachDoubleRewardButton(q('#mz-double-btn'), ctx, {
-          baseCoins: Math.max(30, res.coinsAward || 35),
-        });
+        q('#mz-over-meta').textContent = `${playMode === 'infinite256' ? 'Sector' : 'Nivel'} ${level} · +${res.coinsAward || 0} ⚡ Coins`;
+        if (score > 0 && (res.coinsAward || 0) > 0) {
+          attachDoubleRewardButton(q('#mz-double-btn'), ctx, {
+            baseCoins: res.coinsAward,
+          });
+        }
         renderLeaderboard();
         renderSkins();
       })
@@ -551,23 +517,29 @@ export function mountMazeApp(container, ctx) {
     const btn = q('#mz-revive-btn');
     btn.disabled = true;
     try {
-      await ctx.watchRewardedAd('revive');
+      if (!ctx.state.profile?.isPro) {
+        await ctx.watchRewardedAd('revive');
+      }
       usedRevive = true;
-      lives = 2;
-      frightTimer = 7.5;
-      ghostCombo = 0;
-      runner.invuln = 2.0;
-      runner.dashCd = 0;
-      ghosts.forEach((g) => {
-        if (!g.inHouse) g.eaten = false;
-      });
+      if (playMode === 'infinite256') {
+        inf256.revive();
+      } else {
+        lives = 2;
+        frightTimer = 7.5;
+        ghostCombo = 0;
+        runner.invuln = 2.0;
+        runner.dashCd = 0;
+        ghosts.forEach((g) => {
+          if (!g.inHouse) g.eaten = false;
+        });
+        soundEngine.play('powerup');
+        addFloat(runner.x, runner.y - 0.6, '⚡ SUPER-PASTILLA!', '#FACC15');
+        syncHud();
+      }
       phase = 'playing';
       q('#mz-overlay-over').classList.add('hidden');
       q('#mz-pause-btn').classList.remove('hidden');
       q('#mz-pause-btn').textContent = '⏸';
-      soundEngine.play('powerup');
-      addFloat(runner.x, runner.y - 0.6, '⚡ SUPER-PASTILLA!', '#FACC15');
-      syncHud();
       lastTs = performance.now();
     } catch (err) {
       ctx.showToast(err?.message || 'Anuncio cancelado', '⚠️');
@@ -736,7 +708,8 @@ export function mountMazeApp(container, ctx) {
       wakaToggle += 1;
       soundEngine.play('waka', wakaToggle);
       if (pelletsLeft === 85 && !bonusFruit) {
-        bonusFruit = { x: 9, y: 11, timer: 10, points: 300 + level * 100 };
+        const fruitSpec = CLASSIC_FRUITS[Math.min(CLASSIC_FRUITS.length - 1, Math.floor((level - 1) / 2))];
+        bonusFruit = { x: 9, y: 11, timer: 10, icon: fruitSpec.icon, points: fruitSpec.points + level * 50 };
       }
       syncHud();
     } else if (tile === 'o') {
@@ -759,7 +732,7 @@ export function mountMazeApp(container, ctx) {
         score += bonusFruit.points;
         soundEngine.play('coin');
         triggerHaptic('success');
-        addFloat(bonusFruit.x, bonusFruit.y - 0.5, `🍒 +${bonusFruit.points}`, '#F472B6');
+        addFloat(bonusFruit.x, bonusFruit.y - 0.5, `${bonusFruit.icon || '🍒'} +${bonusFruit.points}`, '#F472B6');
         bonusFruit = null;
         syncHud();
       } else if (bonusFruit.timer <= 0) {
@@ -983,7 +956,22 @@ export function mountMazeApp(container, ctx) {
     if (bonusFruit) {
       c2d.font = '14px sans-serif';
       c2d.textAlign = 'center';
-      c2d.fillText('🍒', (bonusFruit.x + 0.5) * TILE, (bonusFruit.y + 0.78) * TILE);
+      c2d.fillText(bonusFruit.icon || '🍒', (bonusFruit.x + 0.5) * TILE, (bonusFruit.y + 0.78) * TILE);
+    }
+
+    // Homenaje Glitch 256 al alcanzar Nivel 256+ en Modo Clásico
+    if (level >= 256) {
+      const glChars = ['2', '5', '6', '#', '@', '▒'];
+      for (let gr = 0; gr < ROWS; gr += 1) {
+        for (let gc = 12; gc < COLS; gc += 1) {
+          const seed = (gr * 19 + gc * 7 + Math.floor(nowMs / 130)) % glChars.length;
+          c2d.fillStyle = seed % 2 === 0 ? 'rgba(239, 68, 68, 0.28)' : 'rgba(56, 189, 248, 0.25)';
+          c2d.fillRect(gc * TILE + 2, gr * TILE + 2, TILE - 4, TILE - 4);
+          c2d.fillStyle = '#FEF08A';
+          c2d.font = '8px monospace';
+          c2d.fillText(glChars[seed], (gc + 0.5) * TILE, (gr + 0.65) * TILE);
+        }
+      }
     }
 
     // Estela Dash
@@ -1068,8 +1056,13 @@ export function mountMazeApp(container, ctx) {
     if (unmounted) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - (lastTs || ts)) / 1000));
     lastTs = ts;
-    update(dt);
-    render(ts);
+    if (playMode === 'infinite256') {
+      if (phase === 'playing') inf256.update(dt);
+      inf256.render(ts);
+    } else {
+      update(dt);
+      render(ts);
+    }
     rafId = requestAnimationFrame(loop);
   }
 
@@ -1206,6 +1199,28 @@ export function mountMazeApp(container, ctx) {
   window.addEventListener('keydown', onKeyDown);
   document.addEventListener('visibilitychange', onVisChange);
 
+  container.querySelectorAll('[data-mz-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      soundEngine.play('click');
+      playMode = btn.dataset.mzMode;
+      container.querySelectorAll('[data-mz-mode]').forEach((b) => {
+        const active = b.dataset.mzMode === playMode;
+        b.className = active
+          ? 'p-2 rounded-xl border text-left transition bg-cyan-500/25 border-cyan-400 text-white shadow'
+          : 'p-2 rounded-xl border text-left transition bg-white/5 border-white/15 text-slate-300';
+      });
+      const desc = q('#mz-mode-desc');
+      if (desc) {
+        desc.innerHTML =
+          playMode === 'infinite256'
+            ? 'Subí infinitamente huyendo del <strong>Glitch 256</strong>, juntá <strong>256 pastillas seguidas</strong> y activá Láser, Bomba, Tornado e Imán.'
+            : '6 laberintos rotativos progresivos, 8 frutas clásicas (🍒→🔑) y homenaje <strong>Nivel 256 Glitch</strong>.';
+      }
+      if (playMode === 'infinite256') inf256.reset();
+      else loadLevelMap();
+    });
+  });
+
   q('#mz-start-btn').addEventListener('click', startGame);
   q('#mz-retry-btn').addEventListener('click', startGame);
   q('#mz-pause-btn').addEventListener('click', () => { soundEngine.play('click'); setPaused(phase === 'playing'); });
@@ -1226,6 +1241,7 @@ export function mountMazeApp(container, ctx) {
     shareViaTelegram({ shareUrl, text });
   });
 
+  inf256.reset();
   loadLevelMap();
   renderSkins();
   renderLeaderboard();
