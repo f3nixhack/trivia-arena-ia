@@ -303,6 +303,78 @@ export const OUTRUN_CARS = {
   fenix_outrun: { id: 'fenix_outrun', name: 'Fénix 86 PRO', tag: 'PRO · 390', priceCoins: 900, proFree: true, body: '#F97316', trim: '#FDE047', glass: '#38BDF8', topSpeed: 390, handling: 1.22, nitroRate: 1.3 },
 };
 
+export const FREEDOM_HEROES = {
+  lion: {
+    id: 'lion',
+    name: 'El León de la Motosierra',
+    shortName: 'El León',
+    tag: 'Equilibrado',
+    priceCoins: 0,
+    proFree: true,
+    primary: '#FACC15',
+    accent: '#18181B',
+    aura: '#F59E0B',
+    hp: 100,
+    speed: 1.0,
+    fireRate: 1.0,
+    meleeLabel: 'Motosierra Dorada',
+    specialName: '¡AFUERA!',
+    mountName: 'Tanque-León Dorado',
+  },
+  architect: {
+    id: 'architect',
+    name: 'El Arquitecto Azul',
+    shortName: 'Arquitecto',
+    tag: 'Dash · o 2 Ref',
+    priceCoins: 250,
+    proFree: true,
+    referralsFree: 2,
+    primary: '#38BDF8',
+    accent: '#090D16',
+    aura: '#22D3EE',
+    hp: 95,
+    speed: 1.18,
+    fireRate: 1.12,
+    meleeLabel: 'Cuchilla AES-256',
+    specialName: 'PROTOCOLO PRIVADO',
+    mountName: 'Planeador Azul',
+  },
+  magnate: {
+    id: 'magnate',
+    name: 'El Magnate X',
+    shortName: 'Magnate X',
+    tag: 'Jetpack + Plasma',
+    priceCoins: 400,
+    proFree: true,
+    primary: '#A855F7',
+    accent: '#0F172A',
+    aura: '#E879F9',
+    hp: 100,
+    speed: 1.08,
+    fireRate: 1.15,
+    meleeLabel: 'Lanzallamas X',
+    specialName: 'MISIÓN MARTE',
+    mountName: 'Cyber-Camioneta Angular',
+  },
+  tycoon: {
+    id: 'tycoon',
+    name: 'El Tycoon Dorado',
+    shortName: 'El Tycoon',
+    tag: 'Tanque 135 HP',
+    priceCoins: 600,
+    proFree: true,
+    primary: '#EF4444',
+    accent: '#1E3A8A',
+    aura: '#FBBF24',
+    hp: 135,
+    speed: 0.92,
+    fireRate: 0.95,
+    meleeLabel: 'Mazo Dorado',
+    specialName: 'MEGA-TORRE',
+    mountName: 'Limusina "La Bestia"',
+  },
+};
+
 export const CHECKIN_REWARDS = [
   { day: 1, coins: 30, label: '+30 ⚡' },
   { day: 2, coins: 50, label: '+50 ⚡' },
@@ -498,6 +570,16 @@ export function formatPublicProfile(user) {
     bjjUnlocked: Array.isArray(user.bjj_unlocked) ? user.bjj_unlocked : ['classic_white'],
     outrunCar: user.outrun_car || 'testa86',
     outrunUnlocked: Array.isArray(user.outrun_unlocked) ? user.outrun_unlocked : ['testa86'],
+    freedomHero: user.freedom_hero || 'lion',
+    freedomUnlocked: (() => {
+      const base = new Set(Array.isArray(user.freedom_unlocked) ? user.freedom_unlocked : ['lion']);
+      if (Number(user.referral_count || 0) >= 2 || isPro) base.add('architect');
+      if (isPro) {
+        base.add('magnate');
+        base.add('tycoon');
+      }
+      return [...base];
+    })(),
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }

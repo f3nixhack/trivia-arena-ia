@@ -679,7 +679,7 @@ export function mountRadioApp(container, ctx, { initialStationId = null } = {}) 
           !p.isPro
             ? renderProBannerHtml({
                 headline: 'Favoritas ilimitadas · F3nix PRO',
-                perk: 'Guardá todas las radios del mundo en la nube sin anuncios en las 15 apps.',
+                perk: 'Guardá todas las radios del mundo en la nube sin anuncios en las 16 apps.',
               })
             : ''
         }

@@ -97,7 +97,7 @@ function recordRecentApp(appId) {
 function updateHeaderUI() {
   const meta = getAppMeta(appState.currentAppId);
   if (meta) {
-    $('header-brand-title').textContent = meta.name;
+    $('header-brand-title').textContent = meta.name.length > 16 && meta.shortName ? meta.shortName : meta.name;
     $('header-brand-tag').classList.add('hidden');
     $('header-subtitle-text').textContent = meta.categoryLabel;
     document.body.dataset.app = meta.id;
@@ -224,7 +224,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -258,6 +258,9 @@ async function openApp(appId, param = null) {
     } else if (valid === 'radio') {
       const mod = await import('./apps/radio/index.js');
       appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
+    } else if (valid === 'freedom') {
+      const mod = await import('./apps/freedom/index.js');
+      appState.activeInstance = mod.mountFreedomApp(viewport, sharedCtx);
     } else if (valid === 'outrun') {
       const mod = await import('./apps/outrun/index.js');
       appState.activeInstance = mod.mountOutrunApp(viewport, sharedCtx);

@@ -10,7 +10,7 @@ import { launchConfetti } from '../confetti.js';
 import { renderProBannerHtml, bindShopTriggers, attachDoubleRewardButton } from '../core/monetize.js';
 import { computeBeltProgress } from '../apps/bjj/data.js';
 
-const ARCADE_IDS = new Set(['outrun', 'brawl', 'phoenix', 'maze', 'turbo', 'apex', 'runner']);
+const ARCADE_IDS = new Set(['freedom', 'outrun', 'brawl', 'phoenix', 'maze', 'turbo', 'apex', 'runner']);
 const CHALLENGE_IDS = new Set(['bjj', 'brawl', 'trivia']);
 
 const DEFAULT_CHECKIN_REWARDS = [
@@ -81,7 +81,7 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                15 apps ligeras: juegos 2.5D, tatami BJJ, salón arcade 60fps, noticias con audio y radio mundial.
+                16 apps ligeras: Golden Freedom 2086 (2.5D), tatami BJJ, salón arcade 60fps, noticias con audio y radio mundial.
               </p>
             </div>
             <button type="button" data-launch="bunker"
@@ -422,7 +422,7 @@ export function mountHubApp(container, ctx) {
           !p.isPro
             ? renderProBannerHtml({
                 headline: 'Pasate a F3nix PRO (desde 35 ⭐)',
-                perk: 'Probá 7 días por 35 ⭐ o 30 días por 120 ⭐: cero anuncios y todo desbloqueado en las 15 apps.',
+                perk: 'Probá 7 días por 35 ⭐ o 30 días por 120 ⭐: cero anuncios y todo desbloqueado en las 16 apps.',
               })
             : ''
         }
@@ -646,7 +646,7 @@ export function mountHubApp(container, ctx) {
         appShortName: ctx.state.config.appShortName,
         fallbackQuery: p.id ? { ref: p.id } : null,
       });
-      const text = '🎁 Te regalé +100 ⚡ Coins en F3nix Hub (15 apps en Telegram): OutRun 86 (2.5D), Dojo Brawl 2.5D, BJJ Arena, Cyber Maze 82, Búnker IA y más 👇';
+      const text = '🎁 Te regalé +100 ⚡ Coins en F3nix Hub (16 apps en Telegram): Golden Freedom 2086 (2.5D), OutRun 86, Dojo Brawl 2.5D, BJJ Arena, Búnker IA y más 👇';
       await copyToClipboard(`${text}\n${shareUrl}`);
       shareViaTelegram({ shareUrl, text });
       ctx.showToast('¡Link personal copiado! Ganás +150 ⚡ por amigo nuevo', '🚀');

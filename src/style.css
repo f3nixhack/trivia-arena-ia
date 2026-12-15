@@ -150,6 +150,14 @@ body[data-app="brawl"].arena-backdrop {
     radial-gradient(520px circle at 50% 105%, rgba(16, 185, 129, 0.15), transparent 60%);
 }
 
+body[data-app="freedom"].arena-backdrop {
+  background-color: #09070F;
+  background-image:
+    radial-gradient(640px circle at 18% -8%, rgba(250, 204, 21, 0.22), transparent 56%),
+    radial-gradient(560px circle at 88% 18%, rgba(56, 189, 248, 0.16), transparent 56%),
+    radial-gradient(540px circle at 50% 105%, rgba(245, 158, 11, 0.18), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -317,6 +325,14 @@ body[data-app="brawl"].arena-backdrop {
     0 12px 28px -12px rgba(220, 38, 38, 0.36);
 }
 
+.glass-freedom {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22) 0%, rgba(15, 12, 24, 0.95) 52%, rgba(56, 189, 248, 0.18) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px -12px rgba(245, 158, 11, 0.42);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -435,6 +451,15 @@ body[data-app="brawl"].arena-backdrop {
     0 10px 26px -6px rgba(220, 38, 38, 0.48);
 }
 
+.btn-hero-freedom {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #F59E0B 0%, #FACC15 48%, #38BDF8 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    0 10px 26px -6px rgba(245, 158, 11, 0.52);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
@@ -447,7 +472,8 @@ body[data-app="brawl"].arena-backdrop {
 .btn-hero-maze::after,
 .btn-hero-bjj::after,
 .btn-hero-outrun::after,
-.btn-hero-brawl::after {
+.btn-hero-brawl::after,
+.btn-hero-freedom::after {
   content: "";
   position: absolute;
   inset: 0;

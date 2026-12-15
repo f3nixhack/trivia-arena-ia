@@ -1,8 +1,22 @@
 /**
- * Registro declarativo de las 15 apps de F3nix Hub.
+ * Registro declarativo de las 16 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
+  {
+    id: 'freedom',
+    name: 'Golden Freedom 2086',
+    shortName: 'Freedom 2086',
+    category: 'game',
+    categoryLabel: '2.5D · Run & Gun',
+    icon: '🦅',
+    badge: '🆕 METAL + AXE',
+    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+    cardClass: 'glass-freedom',
+    accentGrad: 'from-amber-400 via-yellow-400 to-sky-400',
+    themeHex: '#09070F',
+    tagline: '2.5D estilo Metal Slug + Golden Axe con 4 héroes satíricos, armas pesadas, vehículos blindados y 5 Jefes.',
+  },
   {
     id: 'outrun',
     name: 'OutRun Cyber 86',
