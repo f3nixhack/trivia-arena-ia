@@ -224,7 +224,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'bunker', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -258,6 +258,12 @@ async function openApp(appId, param = null) {
     } else if (valid === 'radio') {
       const mod = await import('./apps/radio/index.js');
       appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
+    } else if (valid === 'outrun') {
+      const mod = await import('./apps/outrun/index.js');
+      appState.activeInstance = mod.mountOutrunApp(viewport, sharedCtx);
+    } else if (valid === 'brawl') {
+      const mod = await import('./apps/brawl/index.js');
+      appState.activeInstance = mod.mountBrawlApp(viewport, sharedCtx);
     } else if (valid === 'turbo') {
       const mod = await import('./apps/turbo/index.js');
       appState.activeInstance = mod.mountTurboApp(viewport, sharedCtx);

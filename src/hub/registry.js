@@ -1,8 +1,36 @@
 /**
- * Registro declarativo de las 13 apps de F3nix Hub.
+ * Registro declarativo de las 15 apps de F3nix Hub.
  * Para sumar una nueva app en el futuro solo agregás una entrada acá y su módulo en `src/apps/`.
  */
 export const HUB_APPS = [
+  {
+    id: 'outrun',
+    name: 'OutRun Cyber 86',
+    shortName: 'OutRun 86',
+    category: 'game',
+    categoryLabel: '2.5D · Pseudo-3D',
+    icon: '🏎️',
+    badge: '🆕 2.5D Real',
+    badgeClass: 'bg-pink-500/20 text-pink-200 border-pink-400/45',
+    cardClass: 'glass-outrun',
+    accentGrad: 'from-pink-500 via-orange-400 to-cyan-400',
+    themeHex: '#10061A',
+    tagline: 'Autopista 2.5D con cámara trasera, curvas reales, subidas y bajadas, faroles neón y clima dinámico.',
+  },
+  {
+    id: 'brawl',
+    name: 'Dojo Brawl 2.5D',
+    shortName: 'Dojo Brawl',
+    category: 'game',
+    categoryLabel: '2.5D · Beat \'em up',
+    icon: '🥊',
+    badge: '🆕 Usa tu Gi BJJ',
+    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
+    cardClass: 'glass-brawl',
+    accentGrad: 'from-red-500 via-amber-400 to-emerald-400',
+    themeHex: '#12080A',
+    tagline: 'Peleas 2.5D en profundidad estilo Streets of Rage con llaves BJJ, saltos y Jefes. Usa tus Kimonos y Cinturón.',
+  },
   {
     id: 'bunker',
     name: 'Búnker IA',

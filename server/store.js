@@ -295,6 +295,14 @@ export const BJJ_GIS = {
   fenix_pro_gi: { id: 'fenix_pro_gi', name: 'Fénix PRO', tag: 'PRO · Oro', priceCoins: 850, proFree: true, primary: '#F59E0B', trim: '#FEF08A' },
 };
 
+export const OUTRUN_CARS = {
+  testa86: { id: 'testa86', name: 'Testa 86', tag: 'Clásico', priceCoins: 0, proFree: true, body: '#EF4444', trim: '#FACC15', glass: '#38BDF8', topSpeed: 330, handling: 1.0, nitroRate: 1.0 },
+  miami_white: { id: 'miami_white', name: 'Miami 87', tag: '+12% Giro', priceCoins: 150, proFree: true, body: '#F8FAFC', trim: '#EC4899', glass: '#22D3EE', topSpeed: 342, handling: 1.14, nitroRate: 1.05 },
+  cyber_cyan: { id: 'cyber_cyan', name: 'DeLorean 86', tag: '+25% Nitro', priceCoins: 300, proFree: true, body: '#94A3B8', trim: '#22D3EE', glass: '#0EA5E9', topSpeed: 350, handling: 1.1, nitroRate: 1.25 },
+  night_purple: { id: 'night_purple', name: 'Diablo Synth', tag: '375 km/h', priceCoins: 450, proFree: true, body: '#9333EA', trim: '#F472B6', glass: '#FACC15', topSpeed: 375, handling: 1.15, nitroRate: 1.15 },
+  fenix_outrun: { id: 'fenix_outrun', name: 'Fénix 86 PRO', tag: 'PRO · 390', priceCoins: 900, proFree: true, body: '#F97316', trim: '#FDE047', glass: '#38BDF8', topSpeed: 390, handling: 1.22, nitroRate: 1.3 },
+};
+
 export const CHECKIN_REWARDS = [
   { day: 1, coins: 30, label: '+30 ⚡' },
   { day: 2, coins: 50, label: '+50 ⚡' },
@@ -488,6 +496,8 @@ export function formatPublicProfile(user) {
     bjjXp: user.bjj_xp || 0,
     bjjGi: user.bjj_gi || 'classic_white',
     bjjUnlocked: Array.isArray(user.bjj_unlocked) ? user.bjj_unlocked : ['classic_white'],
+    outrunCar: user.outrun_car || 'testa86',
+    outrunUnlocked: Array.isArray(user.outrun_unlocked) ? user.outrun_unlocked : ['testa86'],
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }

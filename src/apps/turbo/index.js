@@ -323,7 +323,7 @@ export function mountTurboApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Todos los autos desbloqueados · F3nix PRO',
-              perk: 'Manejá el Hyper Fénix (365 km/h) gratis y jugá sin anuncios en las 13 apps.',
+              perk: 'Manejá el Hyper Fénix (365 km/h) gratis y jugá sin anuncios en las 15 apps.',
             })
           : ''
       }

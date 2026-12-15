@@ -134,6 +134,22 @@ body[data-app="bjj"].arena-backdrop {
     radial-gradient(520px circle at 50% 105%, rgba(220, 38, 38, 0.14), transparent 60%);
 }
 
+body[data-app="outrun"].arena-backdrop {
+  background-color: #10061A;
+  background-image:
+    radial-gradient(620px circle at 50% -8%, rgba(236, 72, 153, 0.24), transparent 56%),
+    radial-gradient(560px circle at 10% 30%, rgba(249, 115, 22, 0.18), transparent 56%),
+    radial-gradient(520px circle at 90% 100%, rgba(34, 211, 238, 0.16), transparent 60%);
+}
+
+body[data-app="brawl"].arena-backdrop {
+  background-color: #12080A;
+  background-image:
+    radial-gradient(620px circle at 16% -6%, rgba(239, 68, 68, 0.21), transparent 56%),
+    radial-gradient(560px circle at 88% 20%, rgba(245, 158, 11, 0.18), transparent 56%),
+    radial-gradient(520px circle at 50% 105%, rgba(16, 185, 129, 0.15), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -285,6 +301,22 @@ body[data-app="bjj"].arena-backdrop {
     0 12px 28px -12px rgba(16, 185, 129, 0.32);
 }
 
+.glass-outrun {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.24) 0%, rgba(18, 9, 32, 0.95) 52%, rgba(34, 211, 238, 0.2) 100%);
+  border: 1px solid rgba(244, 114, 182, 0.46);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 12px 28px -12px rgba(236, 72, 153, 0.38);
+}
+
+.glass-brawl {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.24) 0%, rgba(20, 10, 14, 0.95) 52%, rgba(245, 158, 11, 0.22) 100%);
+  border: 1px solid rgba(248, 113, 113, 0.46);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 12px 28px -12px rgba(220, 38, 38, 0.36);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -385,6 +417,24 @@ body[data-app="bjj"].arena-backdrop {
     0 10px 26px -6px rgba(217, 119, 6, 0.46);
 }
 
+.btn-hero-outrun {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #EC4899 0%, #F97316 52%, #22D3EE 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 10px 26px -6px rgba(236, 72, 153, 0.5);
+}
+
+.btn-hero-brawl {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #DC2626 0%, #EA580C 50%, #FACC15 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 10px 26px -6px rgba(220, 38, 38, 0.48);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
@@ -395,7 +445,9 @@ body[data-app="bjj"].arena-backdrop {
 .btn-hero-apex::after,
 .btn-hero-phoenix::after,
 .btn-hero-maze::after,
-.btn-hero-bjj::after {
+.btn-hero-bjj::after,
+.btn-hero-outrun::after,
+.btn-hero-brawl::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -998,7 +998,7 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
               active ? 'bg-amber-500/20 border-amber-400/70 shadow' : 'bg-tg-bg/75 border-white/8 hover:bg-tg-card-hover'
             }">
             <div class="w-6 h-4 mx-auto rounded-md border border-white/25" style="background:linear-gradient(135deg,${g.primary},${g.trim})"></div>
-            <p class="text-[9px] font-extrabold text-white truncate">${escapeHTML(g.name.replace(/^Gi\s+/, ''))}</p>
+            <p class="text-[9px] font-extrabold text-white truncate">${escapeHTML(g.name.replace(/^Gi\s+/, '').replace('No-Gi Rojo', 'No-Gi').replace('Fénix PRO', 'Fénix'))}</p>
             <p class="text-[8px] font-bold ${active ? 'text-amber-200' : owned ? 'text-emerald-300' : 'text-amber-300'} truncate">
               ${active ? '✓' : owned ? g.tag : `⚡${g.priceCoins}`}
             </p>
@@ -1104,7 +1104,7 @@ export function mountBjjApp(container, ctx, { initialMode = null } = {}) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Kimono Fénix Dorado · F3nix PRO',
-              perk: 'Todos los uniformes desbloqueados y cero anuncios en las 13 apps.',
+              perk: 'Todos los uniformes desbloqueados y cero anuncios en las 15 apps.',
             })
           : ''
       }
