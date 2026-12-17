@@ -575,3 +575,21 @@ body[data-app="snake"].arena-backdrop {
   background: rgba(148, 163, 184, 0.22);
   border-radius: 999px;
 }
+
+/* Consola móvil ergonómica en partida: cancha más grande + botones en zona pulgar */
+.game-shell-playing {
+  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - 66px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+.game-shell-playing .game-lobby-extras {
+  display: none !important;
+}
+
+.game-controls-dock {
+  margin-top: auto;
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}

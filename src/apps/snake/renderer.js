@@ -7,11 +7,11 @@
 import { GRID_COLS, GRID_ROWS } from './data.js';
 
 export const ARENA_W = 360;
-export const ARENA_H = 330;
-const BOARD_TOP_Y = 38;
-const BOARD_BOT_Y = 304;
-const BASE_WIDTH = 328;
-const HORIZON_SCALE = 0.72;
+export const ARENA_H = 430;
+const BOARD_TOP_Y = 24;
+const BOARD_BOT_Y = 408;
+const BASE_WIDTH = 348;
+const HORIZON_SCALE = 0.76;
 
 export function projectPoint(gx, gy, z = 0) {
   const ny = Math.max(-0.08, Math.min(1.08, gy / GRID_ROWS));

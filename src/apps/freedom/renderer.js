@@ -6,9 +6,9 @@
  */
 
 export const ARENA_W = 360;
-export const ARENA_H = 300;
-export const LANE_Y_MIN = 172;
-export const LANE_Y_MAX = 286;
+export const ARENA_H = 390;
+export const LANE_Y_MIN = 206;
+export const LANE_Y_MAX = 374;
 
 function drawOutlinedText(ctx, text, x, y, fill = '#FFFFFF', size = 11, align = 'center') {
   ctx.save();
@@ -179,7 +179,7 @@ export function drawStageBackdrop(ctx, stage, camX, time, escapeMode = false) {
   // Líneas de carriles horizontales tenues (depth guides)
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
   ctx.lineWidth = 1;
-  [196, 226, 256].forEach((ly) => {
+  [240, 278, 316, 352].forEach((ly) => {
     ctx.beginPath();
     ctx.moveTo(0, ly);
     ctx.lineTo(ARENA_W, ly);

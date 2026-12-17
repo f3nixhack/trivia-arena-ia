@@ -79,8 +79,8 @@ function generateDailyTrack(dayKey) {
 
 export function mountRunnerApp(container, ctx) {
   const W = 380;
-  const H = 260;
-  const GROUND_Y = 208;
+  const H = 340;
+  const GROUND_Y = 278;
   const PLAYER_X = 76;
   const GRAVITY = 1580;
   const JUMP_VEL = -545;
@@ -116,7 +116,7 @@ export function mountRunnerApp(container, ctx) {
   let activeGhosts = [];
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-3">
+    <div id="rr-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- Barra Synthwave superior -->
       <div class="glass-synth rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div>
@@ -132,7 +132,8 @@ export function mountRunnerApp(container, ctx) {
       </div>
 
       <!-- Canvas Synthwave 60fps -->
-      <div class="relative rounded-2xl overflow-hidden border border-pink-500/35 shadow-2xl shadow-pink-500/15 bg-[#090614] select-none touch-none">
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-pink-500/35 shadow-2xl shadow-pink-500/15 bg-[#090614] select-none touch-none">
         <canvas id="rr-canvas" width="${W}" height="${H}" class="w-full h-auto block"></canvas>
 
         <!-- HUD en vivo sobre Canvas -->
@@ -188,19 +189,21 @@ export function mountRunnerApp(container, ctx) {
           </button>
         </div>
       </div>
+      </div>
 
-      <!-- Controles Táctiles Gigantes (pulgar izq / der) -->
-      <div class="grid grid-cols-2 gap-2.5">
+      <!-- Controles Táctiles Gigantes Anclados Abajo (pulgar izq / der) -->
+      <div class="game-controls-dock grid grid-cols-2 gap-2.5 pt-1">
         <button id="rr-btn-slide" type="button"
-          class="py-4 rounded-2xl glass-synth hover:brightness-125 text-pink-200 font-display font-extrabold text-sm active:scale-95 transition select-none flex items-center justify-center gap-2">
+          class="py-6 rounded-2xl glass-synth hover:brightness-125 text-pink-200 font-display font-extrabold text-base active:scale-95 transition select-none flex items-center justify-center gap-2">
           <span>⬇️</span> DESLIZAR
         </button>
         <button id="rr-btn-jump" type="button"
-          class="py-4 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-sky-500/25 border border-cyan-400/45 hover:brightness-125 text-cyan-200 font-display font-extrabold text-sm active:scale-95 transition select-none flex items-center justify-center gap-2">
+          class="py-6 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-sky-500/25 border border-cyan-400/45 hover:brightness-125 text-cyan-200 font-display font-extrabold text-base active:scale-95 transition select-none flex items-center justify-center gap-2">
           <span>⬆️</span> SALTAR
         </button>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Selector de Skins Neón (F3nix Coins) -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -217,6 +220,7 @@ export function mountRunnerApp(container, ctx) {
           <span class="text-[10px] text-slate-500">Top diario</span>
         </div>
         <div id="rr-leaderboard" class="space-y-1.5 max-h-40 overflow-y-auto thin-scroll"></div>
+      </div>
       </div>
     </div>
   `;
@@ -310,13 +314,16 @@ export function mountRunnerApp(container, ctx) {
     }
     resetRunState();
     phase = 'playing';
+    q('#rr-root')?.classList.add('game-shell-playing');
     q('#rr-overlay-ready').classList.add('hidden');
     q('#rr-overlay-over').classList.add('hidden');
     lastFrame = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   async function triggerGameOver() {
     phase = 'gameover';
+    q('#rr-root')?.classList.remove('game-shell-playing');
     soundEngine.stopSynthwaveLoop();
     soundEngine.play('crash');
     triggerHaptic('error');
@@ -373,6 +380,7 @@ export function mountRunnerApp(container, ctx) {
       player.jumpsLeft = 2;
       player.slideTimer = 0;
       phase = 'playing';
+      q('#rr-root')?.classList.add('game-shell-playing');
       q('#rr-overlay-over').classList.add('hidden');
       soundEngine.play('powerup');
       if (!radioEngine.getState().isPlaying) {

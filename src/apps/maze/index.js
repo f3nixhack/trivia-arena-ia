@@ -184,7 +184,7 @@ export function mountMazeApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="mz-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- HUD Cyberpunk -->
       <div class="glass-maze rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -209,7 +209,8 @@ export function mountMazeApp(container, ctx) {
       </div>
 
       <!-- Canvas Laberinto Neón -->
-      <div class="relative rounded-2xl overflow-hidden border border-cyan-400/40 shadow-2xl bg-[#03050C] select-none touch-none">
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-cyan-400/40 shadow-2xl bg-[#03050C] select-none touch-none">
         <canvas id="mz-canvas" class="w-full block aspect-[361/399]"></canvas>
 
         <!-- Overlay Pausa -->
@@ -286,21 +287,25 @@ export function mountMazeApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Cruceta Compacta + Botón ⚡ DASH -->
-      <div class="grid grid-cols-4 gap-1.5 select-none touch-none">
-        <button type="button" data-mzd="left" class="py-3 rounded-xl glass-card active:bg-cyan-500/30 text-base font-black text-white">◀</button>
-        <div class="grid grid-rows-2 gap-1">
-          <button type="button" data-mzd="up" class="py-1 rounded-lg glass-card active:bg-cyan-500/30 text-xs font-black text-white">▲</button>
-          <button type="button" data-mzd="down" class="py-1 rounded-lg glass-card active:bg-cyan-500/30 text-xs font-black text-white">▼</button>
+      <!-- Cruceta Ergonómica Anclada Abajo + Botón ⚡ DASH -->
+      <div class="game-controls-dock flex items-center justify-between gap-2.5 select-none touch-none pt-1">
+        <div class="grid grid-cols-3 gap-1.5 w-[186px] shrink-0">
+          <div></div>
+          <button type="button" data-mzd="up" class="h-12 rounded-xl glass-card active:bg-cyan-500/30 text-lg font-black text-white">▲</button>
+          <div></div>
+          <button type="button" data-mzd="left" class="h-12 rounded-xl glass-card active:bg-cyan-500/30 text-lg font-black text-white">◀</button>
+          <button type="button" data-mzd="down" class="h-12 rounded-xl glass-card active:bg-cyan-500/30 text-lg font-black text-white">▼</button>
+          <button type="button" data-mzd="right" class="h-12 rounded-xl glass-card active:bg-cyan-500/30 text-lg font-black text-white">▶</button>
         </div>
-        <button type="button" data-mzd="right" class="py-3 rounded-xl glass-card active:bg-cyan-500/30 text-base font-black text-white">▶</button>
         <button id="mz-dash-btn" type="button"
-          class="py-3 rounded-xl bg-gradient-to-tr from-cyan-500/30 to-yellow-400/30 border border-cyan-400/50 active:scale-95 text-[11px] font-black text-yellow-200 transition">
+          class="flex-1 h-[64px] rounded-2xl bg-gradient-to-tr from-cyan-500/30 to-yellow-400/30 border border-cyan-400/50 active:scale-95 text-sm font-black text-yellow-200 transition">
           ⚡ DASH
         </button>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Skins Neón -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -330,6 +335,7 @@ export function mountMazeApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -441,6 +447,7 @@ export function mountMazeApp(container, ctx) {
       loadLevelMap();
     }
     phase = 'playing';
+    q('#mz-root')?.classList.add('game-shell-playing');
     q('#mz-overlay-ready').classList.add('hidden');
     q('#mz-overlay-over').classList.add('hidden');
     q('#mz-overlay-pause').classList.add('hidden');
@@ -466,6 +473,7 @@ export function mountMazeApp(container, ctx) {
 
   function endGame(customDetail = null) {
     phase = 'gameover';
+    q('#mz-root')?.classList.remove('game-shell-playing');
     q('#mz-pause-btn').classList.add('hidden');
     q('#mz-overlay-pause').classList.add('hidden');
     soundEngine.play('crash');
@@ -542,6 +550,7 @@ export function mountMazeApp(container, ctx) {
         syncHud();
       }
       phase = 'playing';
+      q('#mz-root')?.classList.add('game-shell-playing');
       q('#mz-overlay-over').classList.add('hidden');
       q('#mz-pause-btn').classList.remove('hidden');
       q('#mz-pause-btn').textContent = '⏸';

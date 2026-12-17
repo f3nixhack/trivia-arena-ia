@@ -99,7 +99,7 @@ export function mountFreedomApp(container, ctx) {
       mountSpawnedInStage: false,
       player: {
         x: 78,
-        y: 232,
+        y: 288,
         z: 0,
         vz: 0,
         jumpsUsed: 0,
@@ -157,21 +157,21 @@ export function mountFreedomApp(container, ctx) {
     g.props.push({
       kind: 'crate',
       x: 245,
-      y: 202,
+      y: 246,
       hp: 30,
       drop: stageIdx === 0 ? 'H' : stageIdx === 1 ? 'S' : stageIdx === 2 ? 'R' : 'L',
     });
     g.props.push({
       kind: 'pow',
       x: 318,
-      y: 256,
+      y: 324,
       hp: 10,
       rescued: false,
       drop: ['H', 'S', 'R', 'L'][stageIdx % 4],
       shout: POW_SHOUTS[stageIdx % POW_SHOUTS.length],
     });
     if (isStudio) {
-      g.props.push({ kind: 'server', x: 350, y: 215, hp: 55 });
+      g.props.push({ kind: 'server', x: 350, y: 274, hp: 55 });
     }
   }
 
@@ -207,7 +207,7 @@ export function mountFreedomApp(container, ctx) {
     if (!g) return;
     const st = FREEDOM_STAGES[g.stageIdx];
     const diff = 1 + g.stageIdx * 0.22;
-    const ySlots = [194, 228, 266];
+    const ySlots = [234, 286, 344];
 
     // Variedad por escenario
     const pool = ['activist', 'streamer', 'inspector'];
@@ -245,7 +245,7 @@ export function mountFreedomApp(container, ctx) {
       g.props.push({
         kind: 'crate',
         x: ARENA_W + 32,
-        y: 196 + Math.random() * 76,
+        y: 230 + Math.random() * 124,
         hp: 26,
         drop: dropPool[(g.stageIdx + Math.floor(dist)) % dropPool.length],
       });
@@ -253,7 +253,7 @@ export function mountFreedomApp(container, ctx) {
       g.props.push({
         kind: 'pow',
         x: ARENA_W + 38,
-        y: 205 + Math.random() * 68,
+        y: 240 + Math.random() * 116,
         hp: 10,
         rescued: false,
         drop: ['H', 'S', 'R', 'L'][Math.floor(Math.random() * 4)],
@@ -263,7 +263,7 @@ export function mountFreedomApp(container, ctx) {
       g.props.push({
         kind: g.stageIdx === 1 ? 'server' : 'barricade',
         x: ARENA_W + 42,
-        y: 224,
+        y: 286,
         hp: 58,
       });
     }
@@ -273,7 +273,7 @@ export function mountFreedomApp(container, ctx) {
       g.enemies.push({
         kind: 'gremlin',
         x: ARENA_W + 18,
-        y: 248,
+        y: 318,
         z: 0,
         facing: -1,
         hp: 45,
@@ -293,7 +293,7 @@ export function mountFreedomApp(container, ctx) {
     // Montura blindada del héroe a mitad de nivel (si aún no la agarró)
     if (!g.mountSpawnedInStage && dist >= st.length * 0.48 && g.player.mountHp <= 0) {
       g.mountSpawnedInStage = true;
-      g.props.push({ kind: 'pickup', subType: 'mount', x: ARENA_W + 24, y: 235 });
+      g.props.push({ kind: 'pickup', subType: 'mount', x: ARENA_W + 24, y: 294 });
     }
   }
 
@@ -304,7 +304,7 @@ export function mountFreedomApp(container, ctx) {
     g.boss = {
       ...b,
       x: ARENA_W - 62,
-      y: b.id === 'vip_jet' ? 196 : 232,
+      y: b.id === 'vip_jet' ? 242 : 292,
       z: b.id === 'vip_jet' ? 54 : 0,
       maxHp: b.hp,
       phase: 1,
@@ -1556,9 +1556,9 @@ export function mountFreedomApp(container, ctx) {
     const sp = WEAPON_SPECS[p.weapon] || WEAPON_SPECS.P;
 
     container.innerHTML = `
-      <div class="space-y-2 select-none">
+      <div class="game-shell-playing flex-1 flex flex-col justify-between gap-2 select-none">
         <!-- HUD Compacto Superior -->
-        <div class="glass-card rounded-xl px-2.5 py-2 space-y-1.5">
+        <div class="glass-card rounded-xl px-2.5 py-2 space-y-1.5 shrink-0">
           <div class="flex items-center justify-between gap-2 text-[11px]">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="font-black text-amber-300 truncate">${escapeHTML(hero.shortName)}</span>
@@ -1580,61 +1580,64 @@ export function mountFreedomApp(container, ctx) {
           </div>
         </div>
 
-        <!-- Canvas 2.5D -->
-        <div class="relative rounded-2xl overflow-hidden border border-white/12 bg-black shadow-2xl">
-          <canvas id="freedom-canvas" class="w-full aspect-[36/30] block touch-none"></canvas>
+        <!-- Canvas 2.5D Ampliado -->
+        <div class="flex-1 flex items-center justify-center min-h-0">
+          <div class="w-full relative rounded-2xl overflow-hidden border border-white/12 bg-black shadow-2xl">
+            <canvas id="freedom-canvas" class="w-full aspect-[36/39] block touch-none"></canvas>
+          </div>
         </div>
 
-        <!-- Controles Arcade Ergonómicos (Joystick 360° + 4 Botones) -->
-        <div class="flex items-center justify-between gap-2 px-1 pt-0.5">
-          <!-- Stick 360° -->
-          <div id="fr-joystick"
-            class="relative w-[94px] h-[94px] rounded-full bg-white/5 border-2 border-amber-400/40 shrink-0 touch-none flex items-center justify-center">
-            <span class="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 text-[9px] text-amber-300/60 font-black">▲</span>
-            <span class="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] text-amber-300/60 font-black">▼</span>
-            <span class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[9px] text-amber-300/60 font-black">◀</span>
-            <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-amber-300/60 font-black">▶</span>
-            <div id="fr-joy-knob"
-              class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border-2 border-white shadow-lg flex items-center justify-center text-[10px] font-black text-slate-950">
-              ✚
+        <!-- Controles Arcade Anclados Abajo (Zona Pulgar) -->
+        <div class="game-controls-dock space-y-2.5 pt-1">
+          <div class="flex items-center justify-between gap-2.5 px-0.5">
+            <!-- Stick 360° -->
+            <div id="fr-joystick"
+              class="relative w-[104px] h-[104px] rounded-full bg-white/5 border-2 border-amber-400/40 shrink-0 touch-none flex items-center justify-center">
+              <span class="pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 text-[9px] text-amber-300/60 font-black">▲</span>
+              <span class="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] text-amber-300/60 font-black">▼</span>
+              <span class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[9px] text-amber-300/60 font-black">◀</span>
+              <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-amber-300/60 font-black">▶</span>
+              <div id="fr-joy-knob"
+                class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border-2 border-white shadow-lg flex items-center justify-center text-[10px] font-black text-slate-950">
+                ✚
+              </div>
+            </div>
+
+            <!-- Botonera derecha 2x2 -->
+            <div class="grid grid-cols-2 gap-2 flex-1 max-w-[230px]">
+              <button id="fr-btn-jump" type="button"
+                class="py-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-display font-black text-xs active:scale-90 transition touch-none">
+                ⬆️ ${hero.doubleJump ? 'JETPACK' : 'SALTAR'}
+              </button>
+              <button id="fr-btn-fire" type="button"
+                class="py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 border border-amber-300 text-slate-950 font-display font-black text-xs shadow-lg active:scale-90 transition touch-none">
+                🔫 FUEGO
+              </button>
+              <button id="fr-btn-dash" type="button"
+                class="py-3.5 rounded-xl bg-violet-500/20 border border-violet-400/45 text-violet-200 font-display font-black text-xs active:scale-90 transition touch-none">
+                ⚡ DASH
+              </button>
+              <button id="fr-btn-special" type="button"
+                class="py-3.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 font-display font-black text-xs active:scale-90 transition touch-none">
+                🔵 ESPECIAL
+              </button>
             </div>
           </div>
 
-          <!-- Botonera derecha 2x2 -->
-          <div class="grid grid-cols-2 gap-2 flex-1 max-w-[218px]">
-            <button id="fr-btn-jump" type="button"
-              class="py-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-display font-black text-xs active:scale-90 transition touch-none">
-              ⬆️ ${hero.doubleJump ? 'JETPACK' : 'SALTAR'}
+          <div class="flex items-center justify-between gap-2">
+            <button id="fr-pause-btn" type="button"
+              class="px-3.5 py-2 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-200">
+              ⏸ Pausa
             </button>
-            <button id="fr-btn-fire" type="button"
-              class="py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 border border-amber-300 text-slate-950 font-display font-black text-xs shadow-lg active:scale-90 transition touch-none">
-              🔫 FUEGO
+            <button id="fr-crate-ad-btn" type="button"
+              class="flex-1 py-2 px-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10px] font-black truncate active:scale-95 transition">
+              🎬 Caja Rocket [R] Gratis
             </button>
-            <button id="fr-btn-dash" type="button"
-              class="py-3 rounded-xl bg-violet-500/20 border border-violet-400/45 text-violet-200 font-display font-black text-xs active:scale-90 transition touch-none">
-              ⚡ DASH
-            </button>
-            <button id="fr-btn-special" type="button"
-              class="py-3 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 font-display font-black text-xs active:scale-90 transition touch-none">
-              🔵 ESPECIAL
+            <button id="fr-exit-btn" type="button"
+              class="px-3.5 py-2 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-400 hover:text-white">
+              Salir
             </button>
           </div>
-        </div>
-
-        <!-- Barra rápida inferior -->
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <button id="fr-pause-btn" type="button"
-            class="px-3 py-1.5 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-200">
-            ⏸ Pausa
-          </button>
-          <button id="fr-crate-ad-btn" type="button"
-            class="flex-1 py-1.5 px-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10px] font-black truncate active:scale-95 transition">
-            🎬 Caja Rocket [R] Gratis
-          </button>
-          <button id="fr-exit-btn" type="button"
-            class="px-3 py-1.5 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-400 hover:text-white">
-            Salir
-          </button>
         </div>
       </div>
     `;

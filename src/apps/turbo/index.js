@@ -160,7 +160,7 @@ export function mountTurboApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="tr-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- HUD Superior Neo-Arcade -->
       <div class="glass-turbo rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -213,7 +213,8 @@ export function mountTurboApp(container, ctx) {
       </div>
 
       <!-- Escenario Canvas 60fps -->
-      <div class="relative rounded-2xl overflow-hidden border border-orange-400/40 shadow-2xl bg-[#0B0E17] select-none touch-none">
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-orange-400/40 shadow-2xl bg-[#0B0E17] select-none touch-none">
         <canvas id="tr-canvas" class="w-full block aspect-[3/4]"></canvas>
 
         <!-- Overlay Pausa -->
@@ -281,23 +282,25 @@ export function mountTurboApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Controles Táctiles Arcade (1 sola mano o 2 pulgares) -->
-      <div class="grid grid-cols-3 gap-2 select-none touch-none">
+      <!-- Controles Táctiles Arcade Anclados Abajo -->
+      <div class="game-controls-dock grid grid-cols-3 gap-2 select-none touch-none pt-1">
         <button id="tr-btn-left" type="button" aria-label="Izquierda"
-          class="py-3.5 rounded-2xl glass-card active:bg-orange-500/30 active:border-orange-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-orange-500/30 active:border-orange-400 text-2xl font-black text-white transition">
           ◀
         </button>
         <button id="tr-btn-nitro" type="button" aria-label="Nitro"
-          class="py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/45 active:scale-95 text-xs font-black text-cyan-100 transition">
+          class="py-5 rounded-2xl bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 border border-cyan-400/45 active:scale-95 text-sm font-black text-cyan-100 transition">
           🔥 NITRO
         </button>
         <button id="tr-btn-right" type="button" aria-label="Derecha"
-          class="py-3.5 rounded-2xl glass-card active:bg-orange-500/30 active:border-orange-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-orange-500/30 active:border-orange-400 text-2xl font-black text-white transition">
           ▶
         </button>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Garaje de 6 Autos -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -327,6 +330,7 @@ export function mountTurboApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -409,12 +413,14 @@ export function mountTurboApp(container, ctx) {
     triggerHaptic('medium');
     resetRun();
     phase = 'playing';
+    q('#tr-root')?.classList.add('game-shell-playing');
     q('#tr-overlay-ready').classList.add('hidden');
     q('#tr-overlay-over').classList.add('hidden');
     q('#tr-overlay-pause').classList.add('hidden');
     q('#tr-pause-btn').classList.remove('hidden');
     q('#tr-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function setPaused(nextPaused) {
@@ -433,6 +439,7 @@ export function mountTurboApp(container, ctx) {
 
   function endRun(reason) {
     phase = 'gameover';
+    q('#tr-root')?.classList.remove('game-shell-playing');
     q('#tr-pause-btn').classList.add('hidden');
     q('#tr-overlay-pause').classList.add('hidden');
     crashReason = reason;
@@ -498,6 +505,7 @@ export function mountTurboApp(container, ctx) {
       player.spinTimer = 0;
       player.invulnTimer = 2.4;
       phase = 'playing';
+      q('#tr-root')?.classList.add('game-shell-playing');
       q('#tr-overlay-over').classList.add('hidden');
       q('#tr-pause-btn').classList.remove('hidden');
       q('#tr-pause-btn').textContent = '⏸';

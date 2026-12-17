@@ -20,7 +20,7 @@ import {
 import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } from '../../telegram.js';
 
 const W = 360;
-const H = 440;
+const H = 480;
 const SEG_LEN = 200;
 const RUMBLE_LEN = 3;
 const ROAD_W = 1050;
@@ -285,7 +285,7 @@ export function mountOutrunApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="or-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- Telemetría Retro 2.5D -->
       <div class="glass-outrun rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -325,8 +325,9 @@ export function mountOutrunApp(container, ctx) {
       </div>
 
       <!-- Canvas Pseudo-3D 60fps -->
-      <div class="relative rounded-2xl overflow-hidden border border-pink-400/45 shadow-2xl bg-[#10061A] select-none touch-none">
-        <canvas id="or-canvas" class="w-full block aspect-[9/11]"></canvas>
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-pink-400/45 shadow-2xl bg-[#10061A] select-none touch-none">
+        <canvas id="or-canvas" class="w-full block aspect-[3/4]"></canvas>
 
         <!-- Overlay Inicio -->
         <div id="or-overlay-ready" class="absolute inset-0 bg-black/62 backdrop-blur-[2px] flex flex-col items-center justify-center p-5 text-center space-y-3">
@@ -390,23 +391,25 @@ export function mountOutrunApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Volante Táctil 1 Mano -->
-      <div class="grid grid-cols-3 gap-2 select-none touch-none">
+      <!-- Volante Táctil Anclado Abajo -->
+      <div class="game-controls-dock grid grid-cols-3 gap-2 select-none touch-none pt-1">
         <button id="or-btn-left" type="button" aria-label="Doblar izquierda"
-          class="py-3.5 rounded-2xl glass-card active:bg-pink-500/30 active:border-pink-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-pink-500/30 active:border-pink-400 text-2xl font-black text-white transition">
           ◀
         </button>
         <button id="or-btn-nitro" type="button" aria-label="Activar Nitro"
-          class="py-3.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-cyan-500/25 border border-pink-400/50 active:scale-95 text-xs font-black text-cyan-100 transition">
+          class="py-5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-cyan-500/25 border border-pink-400/50 active:scale-95 text-sm font-black text-cyan-100 transition">
           🔥 NITRO
         </button>
         <button id="or-btn-right" type="button" aria-label="Doblar derecha"
-          class="py-3.5 rounded-2xl glass-card active:bg-pink-500/30 active:border-pink-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-pink-500/30 active:border-pink-400 text-2xl font-black text-white transition">
           ▶
         </button>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Garaje Synthwave 86 -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -436,6 +439,7 @@ export function mountOutrunApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -484,12 +488,14 @@ export function mountOutrunApp(container, ctx) {
     triggerHaptic('medium');
     resetRun();
     phase = 'playing';
+    q('#or-root')?.classList.add('game-shell-playing');
     q('#or-overlay-ready').classList.add('hidden');
     q('#or-overlay-over').classList.add('hidden');
     q('#or-overlay-pause').classList.add('hidden');
     q('#or-pause-btn').classList.remove('hidden');
     q('#or-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function setPaused(nextPaused) {
@@ -508,6 +514,7 @@ export function mountOutrunApp(container, ctx) {
 
   function endRun(reason) {
     phase = 'gameover';
+    q('#or-root')?.classList.remove('game-shell-playing');
     overReason = reason;
     soundEngine.stopEngineSound();
     soundEngine.play('crash');
@@ -567,6 +574,7 @@ export function mountOutrunApp(container, ctx) {
       invulnTimer = 2.6;
       playerX = 0;
       phase = 'playing';
+      q('#or-root')?.classList.add('game-shell-playing');
       q('#or-overlay-over').classList.add('hidden');
       q('#or-pause-btn').classList.remove('hidden');
       q('#or-pause-btn').textContent = '⏸';

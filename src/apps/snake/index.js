@@ -723,9 +723,9 @@ export function mountSnakeApp(container, ctx) {
   function renderPlayScreen() {
     if (!s) return;
     container.innerHTML = `
-      <div class="space-y-2 select-none">
+      <div class="game-shell-playing flex-1 flex flex-col justify-between gap-2 select-none">
         <!-- HUD Superior -->
-        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
           <div class="flex items-center gap-2 min-w-0">
             <span id="sn-hud-len" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-black">Largo ${s.snake.length}</span>
             <span id="sn-hud-status" class="text-[10px] font-bold text-slate-300 truncate">${escapeHTML(s.modeName)}</span>
@@ -733,45 +733,48 @@ export function mountSnakeApp(container, ctx) {
           <span id="sn-hud-score" class="font-display text-sm font-black text-white shrink-0">${formatNum(s.score)}</span>
         </div>
 
-        <!-- Tablero 2.5D -->
-        <div class="relative rounded-2xl overflow-hidden border border-emerald-400/25 bg-[#04120F] shadow-2xl">
-          <canvas id="snake-canvas" class="w-full aspect-[36/33] block touch-none"></canvas>
+        <!-- Tablero 2.5D Ampliado -->
+        <div class="flex-1 flex items-center justify-center min-h-0">
+          <div class="w-full relative rounded-2xl overflow-hidden border border-emerald-400/25 bg-[#04120F] shadow-2xl">
+            <canvas id="snake-canvas" class="w-full aspect-[36/43] block touch-none"></canvas>
+          </div>
         </div>
 
-        <!-- Cruceta Clásica de Celular + Botón TURBO -->
-        <div class="flex items-center justify-between gap-3 px-1 pt-0.5">
-          <div class="grid grid-cols-3 gap-1.5 w-[158px] shrink-0">
-            <div></div>
-            <button data-dir="0,-1" type="button" class="h-11 rounded-xl bg-white/10 border border-white/15 text-white font-black text-base active:bg-emerald-500/40 touch-none">▲</button>
-            <div></div>
-            <button data-dir="-1,0" type="button" class="h-11 rounded-xl bg-white/10 border border-white/15 text-white font-black text-base active:bg-emerald-500/40 touch-none">◀</button>
-            <button data-dir="0,1" type="button" class="h-11 rounded-xl bg-white/10 border border-white/15 text-white font-black text-base active:bg-emerald-500/40 touch-none">▼</button>
-            <button data-dir="1,0" type="button" class="h-11 rounded-xl bg-white/10 border border-white/15 text-white font-black text-base active:bg-emerald-500/40 touch-none">▶</button>
+        <!-- Zona Pulgar Anclada Abajo (Cruceta + Turbo + Barra) -->
+        <div class="game-controls-dock space-y-2.5 pt-1">
+          <div class="flex items-center justify-between gap-3 px-0.5">
+            <div class="grid grid-cols-3 gap-1.5 w-[188px] shrink-0">
+              <div></div>
+              <button data-dir="0,-1" type="button" class="h-[52px] rounded-xl bg-white/10 border border-white/15 text-white font-black text-lg active:bg-emerald-500/40 touch-none">▲</button>
+              <div></div>
+              <button data-dir="-1,0" type="button" class="h-[52px] rounded-xl bg-white/10 border border-white/15 text-white font-black text-lg active:bg-emerald-500/40 touch-none">◀</button>
+              <button data-dir="0,1" type="button" class="h-[52px] rounded-xl bg-white/10 border border-white/15 text-white font-black text-lg active:bg-emerald-500/40 touch-none">▼</button>
+              <button data-dir="1,0" type="button" class="h-[52px] rounded-xl bg-white/10 border border-white/15 text-white font-black text-lg active:bg-emerald-500/40 touch-none">▶</button>
+            </div>
+
+            <div class="flex-1 flex flex-col gap-1.5">
+              <button id="sn-turbo-btn" type="button"
+                class="h-[66px] rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-display font-black text-xs shadow-lg active:scale-95 transition touch-none">
+                🚀 TURBO (×1.5 PTS)
+              </button>
+              <p class="text-[9px] text-center text-slate-400 font-semibold">Deslizá en el tablero o usá la cruceta</p>
+            </div>
           </div>
 
-          <div class="flex-1 flex flex-col gap-2">
-            <button id="sn-turbo-btn" type="button"
-              class="h-14 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-display font-black text-xs shadow-lg active:scale-95 transition touch-none">
-              🚀 TURBO (×1.5 PTS)
+          <div class="flex items-center justify-between gap-2">
+            <button id="sn-pause-btn" type="button"
+              class="px-3.5 py-2 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-200">
+              ⏸ Pausa
             </button>
-            <p class="text-[9px] text-center text-slate-400 font-semibold">Deslizá en el tablero o usá la cruceta</p>
+            <button id="sn-buy-shield-btn" type="button"
+              class="flex-1 py-2 px-2.5 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-[10px] font-black truncate active:scale-95 transition">
+              🎬 +1 Escudo 💎 Gratis
+            </button>
+            <button id="sn-exit-btn" type="button"
+              class="px-3.5 py-2 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-400">
+              Salir
+            </button>
           </div>
-        </div>
-
-        <!-- Barra rápida inferior -->
-        <div class="flex items-center justify-between gap-2">
-          <button id="sn-pause-btn" type="button"
-            class="px-3 py-1.5 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-200">
-            ⏸ Pausa
-          </button>
-          <button id="sn-buy-shield-btn" type="button"
-            class="flex-1 py-1.5 px-2.5 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-[10px] font-black truncate active:scale-95 transition">
-            🎬 +1 Escudo 💎 Gratis
-          </button>
-          <button id="sn-exit-btn" type="button"
-            class="px-3 py-1.5 rounded-xl glass-subtle text-[11px] font-extrabold text-slate-400">
-            Salir
-          </button>
         </div>
       </div>
     `;

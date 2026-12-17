@@ -20,9 +20,9 @@ import { triggerHaptic, buildAppShareUrl, shareViaTelegram, copyToClipboard } fr
 import { computeBeltProgress } from '../bjj/data.js';
 
 const W = 360;
-const H = 370;
-const FLOOR_TOP = 152;
-const FLOOR_BOT = 350;
+const H = 430;
+const FLOOR_TOP = 178;
+const FLOOR_BOT = 408;
 
 const DEFAULT_GIS = [
   { id: 'classic_white', name: 'Gi Blanco', tag: 'Clásico', priceCoins: 0, proFree: true, primary: '#F8FAFC', trim: '#94A3B8' },
@@ -116,7 +116,7 @@ export function mountBrawlApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="br-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- HUD Tatami 2.5D + Cinturón BJJ Compartido -->
       <div class="glass-brawl rounded-2xl px-3 py-2 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
@@ -158,8 +158,9 @@ export function mountBrawlApp(container, ctx) {
       </div>
 
       <!-- Canvas Beat 'em Up 2.5D -->
-      <div class="relative rounded-2xl overflow-hidden border border-red-400/45 shadow-2xl bg-[#12080A] select-none touch-none">
-        <canvas id="br-canvas" class="w-full block aspect-[36/37]"></canvas>
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-red-400/45 shadow-2xl bg-[#12080A] select-none touch-none">
+        <canvas id="br-canvas" class="w-full block aspect-[36/43]"></canvas>
 
         <!-- Barra de Jefe de Piso -->
         <div id="br-boss-wrap" class="hidden absolute top-2 left-3 right-3 bg-slate-950/88 border border-rose-500/60 rounded-xl px-2.5 py-1.5 space-y-1">
@@ -234,35 +235,37 @@ export function mountBrawlApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Controles Arcade Beat 'em up (Joystick 2.5D + Golpe / Salto / Llave) -->
-      <div class="flex items-center justify-between gap-2.5 select-none touch-none px-0.5">
+      <!-- Controles Arcade Beat 'em up Anclados Abajo -->
+      <div class="game-controls-dock flex items-center justify-between gap-2.5 select-none touch-none px-0.5 pt-1">
         <!-- Joystick Virtual 8 Direcciones -->
         <div id="br-joy-pad"
-          class="relative w-24 h-24 rounded-full glass-card border border-white/15 flex items-center justify-center shrink-0 touch-none">
+          class="relative w-[104px] h-[104px] rounded-full glass-card border border-white/15 flex items-center justify-center shrink-0 touch-none">
           <span class="absolute bottom-1.5 text-[8px] font-black tracking-wider text-slate-400/75 pointer-events-none select-none">MOVER</span>
           <div id="br-joy-knob"
-            class="relative z-10 w-10 h-10 rounded-full bg-gradient-to-tr from-red-500 to-amber-400 border-2 border-white/75 shadow-lg pointer-events-none transition-transform duration-75"></div>
+            class="relative z-10 w-11 h-11 rounded-full bg-gradient-to-tr from-red-500 to-amber-400 border-2 border-white/75 shadow-lg pointer-events-none transition-transform duration-75"></div>
         </div>
 
         <!-- 3 Botones de Acción -->
         <div class="flex-1 grid grid-cols-2 gap-2">
           <button id="br-punch-btn" type="button"
-            class="py-3.5 px-2 rounded-2xl bg-gradient-to-tr from-red-600/35 to-orange-500/35 border border-red-400/55 active:scale-95 text-xs font-black text-white transition">
+            class="py-4 px-2 rounded-2xl bg-gradient-to-tr from-red-600/35 to-orange-500/35 border border-red-400/55 active:scale-95 text-xs font-black text-white transition">
             👊 GOLPE
           </button>
           <button id="br-jump-btn" type="button"
-            class="py-3.5 px-2 rounded-2xl glass-card border border-sky-400/40 active:scale-95 text-xs font-black text-sky-200 transition">
+            class="py-4 px-2 rounded-2xl glass-card border border-sky-400/40 active:scale-95 text-xs font-black text-sky-200 transition">
             🤸 SALTO
           </button>
           <button id="br-special-btn" type="button"
-            class="col-span-2 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500/25 to-emerald-500/25 border border-amber-400/45 active:scale-95 text-xs font-black text-amber-200 transition flex items-center justify-center gap-1.5">
+            class="col-span-2 py-3 px-3 rounded-2xl bg-gradient-to-r from-amber-500/25 to-emerald-500/25 border border-amber-400/45 active:scale-95 text-xs font-black text-amber-200 transition flex items-center justify-center gap-1.5">
             <span>🥋 LLAVE BJJ FINAL</span>
             <span id="br-special-ready" class="text-[10px] px-1.5 py-0.2 rounded bg-white/10">35%</span>
           </button>
         </div>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Kimonos & Rashguards Compartidos con BJJ Arena -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -292,6 +295,7 @@ export function mountBrawlApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -467,12 +471,14 @@ export function mountBrawlApp(container, ctx) {
     triggerHaptic('medium');
     resetMatch();
     phase = 'playing';
+    q('#br-root')?.classList.add('game-shell-playing');
     q('#br-overlay-ready').classList.add('hidden');
     q('#br-overlay-over').classList.add('hidden');
     q('#br-overlay-pause').classList.add('hidden');
     q('#br-pause-btn').classList.remove('hidden');
     q('#br-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function setPaused(nextPaused) {
@@ -490,6 +496,7 @@ export function mountBrawlApp(container, ctx) {
 
   function endMatch() {
     phase = 'gameover';
+    q('#br-root')?.classList.remove('game-shell-playing');
     soundEngine.play('crash');
     triggerHaptic('error');
     q('#br-pause-btn').classList.add('hidden');
@@ -545,6 +552,7 @@ export function mountBrawlApp(container, ctx) {
       player.fury = 100;
       player.invuln = 2.5;
       phase = 'playing';
+      q('#br-root')?.classList.add('game-shell-playing');
       q('#br-overlay-over').classList.add('hidden');
       q('#br-pause-btn').classList.remove('hidden');
       q('#br-pause-btn').textContent = '⏸';

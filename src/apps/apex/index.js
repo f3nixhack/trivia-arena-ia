@@ -346,7 +346,7 @@ export function mountApexApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="ap-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- Telemetría Superior GP -->
       <div class="glass-apex rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -376,7 +376,8 @@ export function mountApexApp(container, ctx) {
       </div>
 
       <!-- Canvas Circuito 60fps -->
-      <div class="relative rounded-2xl overflow-hidden border border-yellow-400/35 shadow-2xl bg-[#0B1410] select-none touch-none">
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-yellow-400/35 shadow-2xl bg-[#0B1410] select-none touch-none">
         <canvas id="ap-canvas" class="w-full block aspect-[6/7]"></canvas>
 
         <!-- Overlay Pausa -->
@@ -448,23 +449,25 @@ export function mountApexApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Pedales Táctiles Top-Down -->
-      <div class="grid grid-cols-3 gap-2 select-none touch-none">
+      <!-- Pedales Táctiles Anclados Abajo -->
+      <div class="game-controls-dock grid grid-cols-3 gap-2 select-none touch-none pt-1">
         <button id="ap-btn-left" type="button" aria-label="Girar izquierda"
-          class="py-3.5 rounded-2xl glass-card active:bg-red-500/30 active:border-red-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-red-500/30 active:border-red-400 text-2xl font-black text-white transition">
           ◀
         </button>
         <button id="ap-btn-drift" type="button" aria-label="Drift en curva"
-          class="py-3.5 rounded-2xl bg-gradient-to-r from-amber-500/25 to-red-500/25 border border-amber-400/45 active:scale-95 text-xs font-black text-amber-100 transition">
+          class="py-5 rounded-2xl bg-gradient-to-r from-amber-500/25 to-red-500/25 border border-amber-400/45 active:scale-95 text-sm font-black text-amber-100 transition">
           💨 DRIFT
         </button>
         <button id="ap-btn-right" type="button" aria-label="Girar derecha"
-          class="py-3.5 rounded-2xl glass-card active:bg-red-500/30 active:border-red-400 text-xl font-black text-white transition">
+          class="py-5 rounded-2xl glass-card active:bg-red-500/30 active:border-red-400 text-2xl font-black text-white transition">
           ▶
         </button>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Escuderías (Garaje de 5 autos GP) -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -494,6 +497,7 @@ export function mountApexApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -536,6 +540,7 @@ export function mountApexApp(container, ctx) {
     resetCarToGrid();
     launchTurboArmed = withTurboStart;
     phase = 'countdown';
+    q('#ap-root')?.classList.add('game-shell-playing');
     countdownTimer = 2.4;
     lastBeepStage = 0;
     q('#ap-overlay-ready').classList.add('hidden');
@@ -546,6 +551,7 @@ export function mountApexApp(container, ctx) {
     q('#ap-lap-hud').textContent = `1/${TOTAL_LAPS}`;
     q('#ap-timer-hud').textContent = '00:00.000';
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function setPaused(nextPaused) {
@@ -564,6 +570,7 @@ export function mountApexApp(container, ctx) {
 
   function finishRace() {
     phase = 'finished';
+    q('#ap-root')?.classList.remove('game-shell-playing');
     q('#ap-pause-btn').classList.add('hidden');
     q('#ap-overlay-pause').classList.add('hidden');
     soundEngine.stopEngineSound();

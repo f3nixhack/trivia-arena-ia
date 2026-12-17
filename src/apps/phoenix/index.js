@@ -105,7 +105,7 @@ export function mountPhoenixApp(container, ctx) {
   }
 
   container.innerHTML = `
-    <div class="screen-enter flex-1 flex flex-col gap-2.5">
+    <div id="ph-root" class="screen-enter flex-1 flex flex-col gap-2">
       <!-- HUD Espacial -->
       <div class="glass-phoenix rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -132,7 +132,8 @@ export function mountPhoenixApp(container, ctx) {
       </div>
 
       <!-- Canvas Bullet-Heaven 60fps -->
-      <div class="relative rounded-2xl overflow-hidden border border-indigo-400/40 shadow-2xl bg-[#04040E] select-none touch-none">
+      <div class="flex-1 flex items-center justify-center min-h-0">
+      <div class="w-full relative rounded-2xl overflow-hidden border border-indigo-400/40 shadow-2xl bg-[#04040E] select-none touch-none">
         <canvas id="ph-canvas" class="w-full block aspect-[3/4]"></canvas>
 
         <!-- Overlay Pausa -->
@@ -208,20 +209,22 @@ export function mountPhoenixApp(container, ctx) {
           </div>
         </div>
       </div>
+      </div>
 
-      <!-- Barra Táctica: Bomba PEM + Estado de Drones -->
-      <div class="grid grid-cols-3 gap-2">
+      <!-- Barra Táctica Anclada Abajo: Bomba PEM + Estado de Drones -->
+      <div class="game-controls-dock grid grid-cols-3 gap-2 pt-1">
         <button id="ph-emp-btn" type="button"
-          class="col-span-2 py-3 px-3 rounded-2xl bg-gradient-to-r from-rose-500/25 via-fuchsia-500/25 to-indigo-500/25 border border-rose-400/45 active:scale-95 text-xs font-black text-white flex items-center justify-center gap-2 transition">
+          class="col-span-2 py-4 px-3 rounded-2xl bg-gradient-to-r from-rose-500/25 via-fuchsia-500/25 to-indigo-500/25 border border-rose-400/45 active:scale-95 text-sm font-black text-white flex items-center justify-center gap-2 transition">
           <span>💣 BOMBA PEM</span>
           <span id="ph-bombs-badge" class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">×1</span>
         </button>
-        <div class="glass-card rounded-2xl px-2 py-2 flex flex-col items-center justify-center text-center">
+        <div class="glass-card rounded-2xl px-2 py-2.5 flex flex-col items-center justify-center text-center">
           <span class="text-[9px] font-bold uppercase text-slate-400">Drones</span>
           <span id="ph-drones-hud" class="text-xs font-black text-purple-300">🛸 0/2</span>
         </div>
       </div>
 
+      <div class="game-lobby-extras space-y-2.5">
       <!-- Hangar de 5 Naves -->
       <div class="glass-card rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
@@ -251,6 +254,7 @@ export function mountPhoenixApp(container, ctx) {
             })
           : ''
       }
+      </div>
     </div>
   `;
 
@@ -364,12 +368,14 @@ export function mountPhoenixApp(container, ctx) {
     triggerHaptic('medium');
     resetMission();
     phase = 'playing';
+    q('#ph-root')?.classList.add('game-shell-playing');
     q('#ph-overlay-ready').classList.add('hidden');
     q('#ph-overlay-over').classList.add('hidden');
     q('#ph-overlay-pause').classList.add('hidden');
     q('#ph-pause-btn').classList.remove('hidden');
     q('#ph-pause-btn').textContent = '⏸';
     lastTs = performance.now();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function setPaused(nextPaused) {
@@ -450,6 +456,7 @@ export function mountPhoenixApp(container, ctx) {
 
   function endMission() {
     phase = 'gameover';
+    q('#ph-root')?.classList.remove('game-shell-playing');
     q('#ph-pause-btn').classList.add('hidden');
     q('#ph-overlay-pause').classList.add('hidden');
     const finalScore = Math.round(score);
@@ -503,6 +510,7 @@ export function mountPhoenixApp(container, ctx) {
       player.invuln = 2.6;
       eBullets = [];
       phase = 'playing';
+      q('#ph-root')?.classList.add('game-shell-playing');
       q('#ph-overlay-over').classList.add('hidden');
       q('#ph-pause-btn').classList.remove('hidden');
       q('#ph-pause-btn').textContent = '⏸';
