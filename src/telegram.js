@@ -85,7 +85,7 @@ export function parseInitialRoute() {
   }
   if (urlParams.get('app')) {
     const a = urlParams.get('app').toLowerCase();
-    if (['hub', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
+    if (['hub', 'blast', 'survivor', 'merge', 'empire', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(a)) {
       return { app: a, param: urlParams.get('station') || urlParams.get('tab') || urlParams.get('code') || null };
     }
     if (a === 'ayer') {
@@ -109,6 +109,10 @@ export function parseInitialRoute() {
     if (lower.startsWith('radio_')) {
       return { app: 'radio', param: rawStart.slice(6) };
     }
+    if (lower === 'blast' || lower.startsWith('blast_')) return { app: 'blast', param: null };
+    if (lower === 'survivor' || lower.startsWith('survivor_')) return { app: 'survivor', param: null };
+    if (lower === 'merge' || lower.startsWith('merge_')) return { app: 'merge', param: null };
+    if (lower === 'empire' || lower.startsWith('empire_')) return { app: 'empire', param: null };
     if (lower === 'snake' || lower.startsWith('snake_')) return { app: 'snake', param: null };
     if (lower === 'freedom' || lower.startsWith('freedom_')) return { app: 'freedom', param: null };
     if (lower === 'outrun' || lower.startsWith('outrun_')) return { app: 'outrun', param: null };

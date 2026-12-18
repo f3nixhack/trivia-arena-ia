@@ -224,7 +224,7 @@ const sharedCtx = {
 };
 
 async function openApp(appId, param = null) {
-  const valid = ['hub', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
+  const valid = ['hub', 'blast', 'survivor', 'merge', 'empire', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'].includes(appId)
     ? appId
     : 'hub';
 
@@ -258,6 +258,18 @@ async function openApp(appId, param = null) {
     } else if (valid === 'radio') {
       const mod = await import('./apps/radio/index.js');
       appState.activeInstance = mod.mountRadioApp(viewport, sharedCtx, { initialStationId: param });
+    } else if (valid === 'blast') {
+      const mod = await import('./apps/blast/index.js');
+      appState.activeInstance = mod.mountBlastApp(viewport, sharedCtx);
+    } else if (valid === 'survivor') {
+      const mod = await import('./apps/survivor/index.js');
+      appState.activeInstance = mod.mountSurvivorApp(viewport, sharedCtx);
+    } else if (valid === 'merge') {
+      const mod = await import('./apps/merge/index.js');
+      appState.activeInstance = mod.mountMergeApp(viewport, sharedCtx);
+    } else if (valid === 'empire') {
+      const mod = await import('./apps/empire/index.js');
+      appState.activeInstance = mod.mountEmpireApp(viewport, sharedCtx);
     } else if (valid === 'snake') {
       const mod = await import('./apps/snake/index.js');
       appState.activeInstance = mod.mountSnakeApp(viewport, sharedCtx);

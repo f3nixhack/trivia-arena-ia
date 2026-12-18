@@ -691,7 +691,7 @@ export function mountSnakeApp(container, ctx) {
           !p.isPro
             ? renderProBannerHtml({
                 headline: 'Nokia 3310 Gold + Dragón Prisma · PRO',
-                perk: 'Todas las víboras 3D, revivir gratis y cero anuncios en las 17 apps.',
+                perk: 'Todas las víboras 3D, revivir gratis y cero anuncios en las 21 apps.',
               })
             : ''
         }

@@ -166,6 +166,38 @@ body[data-app="snake"].arena-backdrop {
     radial-gradient(540px circle at 50% 105%, rgba(34, 211, 238, 0.16), transparent 60%);
 }
 
+body[data-app="blast"].arena-backdrop {
+  background-color: #070C1B;
+  background-image:
+    radial-gradient(640px circle at 20% -8%, rgba(56, 189, 248, 0.26), transparent 56%),
+    radial-gradient(560px circle at 85% 22%, rgba(250, 204, 21, 0.18), transparent 56%),
+    radial-gradient(540px circle at 50% 105%, rgba(168, 85, 247, 0.18), transparent 60%);
+}
+
+body[data-app="survivor"].arena-backdrop {
+  background-color: #100712;
+  background-image:
+    radial-gradient(640px circle at 18% -8%, rgba(239, 68, 68, 0.24), transparent 56%),
+    radial-gradient(560px circle at 86% 20%, rgba(168, 85, 247, 0.2), transparent 56%),
+    radial-gradient(540px circle at 50% 105%, rgba(56, 189, 248, 0.16), transparent 60%);
+}
+
+body[data-app="merge"].arena-backdrop {
+  background-color: #080618;
+  background-image:
+    radial-gradient(640px circle at 22% -6%, rgba(168, 85, 247, 0.26), transparent 56%),
+    radial-gradient(560px circle at 85% 24%, rgba(34, 211, 238, 0.18), transparent 56%),
+    radial-gradient(540px circle at 50% 105%, rgba(244, 114, 182, 0.16), transparent 60%);
+}
+
+body[data-app="empire"].arena-backdrop {
+  background-color: #120B05;
+  background-image:
+    radial-gradient(640px circle at 18% -8%, rgba(245, 158, 11, 0.25), transparent 56%),
+    radial-gradient(560px circle at 86% 20%, rgba(236, 72, 153, 0.16), transparent 56%),
+    radial-gradient(540px circle at 50% 105%, rgba(16, 185, 129, 0.16), transparent 60%);
+}
+
 /* Tipografía editorial de imprenta */
 .font-serif-press {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -349,6 +381,30 @@ body[data-app="snake"].arena-backdrop {
     0 12px 28px -12px rgba(16, 185, 129, 0.42);
 }
 
+.glass-blast {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(10, 17, 36, 0.95) 52%, rgba(250, 204, 21, 0.2) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 28px -12px rgba(56, 189, 248, 0.42);
+}
+
+.glass-survivor {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(20, 10, 24, 0.95) 52%, rgba(168, 85, 247, 0.22) 100%);
+  border: 1px solid rgba(244, 63, 94, 0.46);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 28px -12px rgba(239, 68, 68, 0.4);
+}
+
+.glass-merge {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(13, 10, 32, 0.95) 52%, rgba(34, 211, 238, 0.2) 100%);
+  border: 1px solid rgba(192, 132, 252, 0.48);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 28px -12px rgba(168, 85, 247, 0.44);
+}
+
+.glass-empire {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25) 0%, rgba(24, 14, 8, 0.95) 52%, rgba(16, 185, 129, 0.2) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 28px -12px rgba(245, 158, 11, 0.42);
+}
+
 /* Botones Hero con brillo ligero */
 .btn-hero {
   position: relative;
@@ -485,6 +541,34 @@ body[data-app="snake"].arena-backdrop {
     0 10px 26px -6px rgba(16, 185, 129, 0.52);
 }
 
+.btn-hero-blast {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0EA5E9 0%, #38BDF8 50%, #FACC15 100%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.34), 0 10px 26px -6px rgba(56, 189, 248, 0.52);
+}
+
+.btn-hero-survivor {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #EF4444 0%, #EC4899 50%, #A855F7 100%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.3), 0 10px 26px -6px rgba(239, 68, 68, 0.5);
+}
+
+.btn-hero-merge {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #9333EA 0%, #C084FC 48%, #22D3EE 100%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.32), 0 10px 26px -6px rgba(168, 85, 247, 0.52);
+}
+
+.btn-hero-empire {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #D97706 0%, #FACC15 50%, #34D399 100%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.34), 0 10px 26px -6px rgba(245, 158, 11, 0.52);
+}
+
 .btn-hero::after,
 .btn-hero-emerald::after,
 .btn-hero-synth::after,
@@ -499,7 +583,11 @@ body[data-app="snake"].arena-backdrop {
 .btn-hero-outrun::after,
 .btn-hero-brawl::after,
 .btn-hero-freedom::after,
-.btn-hero-snake::after {
+.btn-hero-snake::after,
+.btn-hero-blast::after,
+.btn-hero-survivor::after,
+.btn-hero-merge::after,
+.btn-hero-empire::after {
   content: "";
   position: absolute;
   inset: 0;

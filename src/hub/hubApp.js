@@ -10,7 +10,7 @@ import { launchConfetti } from '../confetti.js';
 import { renderProBannerHtml, bindShopTriggers, attachDoubleRewardButton } from '../core/monetize.js';
 import { computeBeltProgress } from '../apps/bjj/data.js';
 
-const ARCADE_IDS = new Set(['snake', 'freedom', 'outrun', 'brawl', 'phoenix', 'maze', 'turbo', 'apex', 'runner']);
+const ARCADE_IDS = new Set(['blast', 'survivor', 'merge', 'empire', 'snake', 'freedom', 'outrun', 'brawl', 'phoenix', 'maze', 'turbo', 'apex', 'runner']);
 const CHALLENGE_IDS = new Set(['bjj', 'brawl', 'trivia']);
 
 const DEFAULT_CHECKIN_REWARDS = [
@@ -81,7 +81,7 @@ export function mountHubApp(container, ctx) {
                 Jugá y resolvé todo sin salir de Telegram
               </h2>
               <p class="text-[11px] text-slate-300/90 mt-1 leading-snug">
-                17 apps ligeras: Viper Neo 2.5D, Golden Freedom 2086, tatami BJJ, salón arcade 60fps, noticias y radio.
+                21 apps ligeras: Block Blast 2.5D, Survivor 2099, Cosmos Merge, F3nix Empire, BJJ, arcade 60fps y Búnker IA.
               </p>
             </div>
             <button type="button" data-launch="bunker"
@@ -422,7 +422,7 @@ export function mountHubApp(container, ctx) {
           !p.isPro
             ? renderProBannerHtml({
                 headline: 'Pasate a F3nix PRO (desde 35 ⭐)',
-                perk: 'Probá 7 días por 35 ⭐ o 30 días por 120 ⭐: cero anuncios y todo desbloqueado en las 17 apps.',
+                perk: 'Probá 7 días por 35 ⭐ o 30 días por 120 ⭐: cero anuncios y todo desbloqueado en las 21 apps.',
               })
             : ''
         }
@@ -646,7 +646,7 @@ export function mountHubApp(container, ctx) {
         appShortName: ctx.state.config.appShortName,
         fallbackQuery: p.id ? { ref: p.id } : null,
       });
-      const text = '🎁 Te regalé +100 ⚡ Coins en F3nix Hub (17 apps en Telegram): Viper Neo 2.5D, Golden Freedom 2086, OutRun 86, BJJ Arena, Búnker IA y más 👇';
+      const text = '🎁 Te regalé +100 ⚡ Coins en F3nix Hub (21 apps en Telegram): F3nix Blast 2.5D, Cyber Survivor 2099, Cosmos Merge, F3nix Empire, Pac-Man 256 y más 👇';
       await copyToClipboard(`${text}\n${shareUrl}`);
       shareViaTelegram({ shareUrl, text });
       ctx.showToast('¡Link personal copiado! Ganás +150 ⚡ por amigo nuevo', '🚀');

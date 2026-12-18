@@ -260,6 +260,12 @@ export const api = {
       body: { skinId },
     });
   },
+  saveEmpireState(state) {
+    return apiRequest('/api/arcade/empire/state', {
+      method: 'POST',
+      body: { state },
+    });
+  },
 
   // Monetización (Adsgram + Telegram Stars)
   claimAdReward(rewardType, extra = {}) {

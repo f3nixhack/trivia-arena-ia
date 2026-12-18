@@ -493,7 +493,7 @@ export function mountApexApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Escudería F3nix Hyper GP · PRO',
-              perk: 'Desbloqueá todas las escuderías y corré sin anuncios en las 17 apps.',
+              perk: 'Desbloqueá todas las escuderías y corré sin anuncios en las 21 apps.',
             })
           : ''
       }

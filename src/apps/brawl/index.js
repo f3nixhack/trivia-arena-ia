@@ -291,7 +291,7 @@ export function mountBrawlApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Kimono Fénix Dorado · F3nix PRO',
-              perk: 'Todos los kimonos desbloqueados y cero anuncios en las 17 apps.',
+              perk: 'Todos los kimonos desbloqueados y cero anuncios en las 21 apps.',
             })
           : ''
       }

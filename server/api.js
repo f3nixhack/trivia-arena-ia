@@ -39,6 +39,10 @@ import {
   OUTRUN_CARS,
   FREEDOM_HEROES,
   SNAKE_SKINS,
+  BLAST_SKINS,
+  SURVIVOR_SKINS,
+  MERGE_SKINS,
+  EMPIRE_SKINS,
 } from './store.js';
 
 export const STARS_CATALOG = {
@@ -63,13 +67,13 @@ export const STARS_CATALOG = {
   vip_coins_pack: {
     id: 'vip_coins_pack',
     title: 'Cofre VIP · 1.000 F3nix Coins',
-    description: 'Desbloqueá héroes, skins, autos, naves y kimonos en las 17 apps del Hub.',
+    description: 'Desbloqueá héroes, skins, autos, naves y kimonos en las 21 apps del Hub.',
     stars: 50,
   },
   arena_pro_30d: {
     id: 'arena_pro_30d',
     title: 'Pase F3nix PRO (30 días)',
-    description: 'Trivias IA, Escudo, Radio Favoritas, Kimonos BJJ, héroes, naves y autos PRO sin anuncios en las 17 apps.',
+    description: 'Trivias IA, Escudo, Radio Favoritas, Kimonos BJJ, héroes, naves y skins PRO sin anuncios en las 21 apps.',
     stars: 120,
   },
 };
@@ -310,7 +314,7 @@ async function routeApiRequest(request, env = {}) {
     return json({
       ok: true,
       hub: 'F3nix Hub',
-      apps: ['snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
+      apps: ['blast', 'survivor', 'merge', 'empire', 'snake', 'freedom', 'bunker', 'outrun', 'brawl', 'radio', 'bjj', 'phoenix', 'maze', 'turbo', 'apex', 'trivia', 'chamuyo', 'mando', 'runner', 'quorum', 'escudo'],
       storage: store.isSupabase ? 'supabase' : 'memory-dev',
       geminiConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
       botConfigured: Boolean((env.TELEGRAM_BOT_TOKEN || '').trim()),
@@ -410,19 +414,19 @@ async function routeApiRequest(request, env = {}) {
       await callTelegramBotApi(botToken, 'sendMessage', {
         chat_id: msg.chat.id,
         text:
-          '🔥 ¡Bienvenido a *F3nix Hub* (17 apps en 1)!\n\n' +
-          '🐍 *Viper Neo 2.5D (Viborita)* · 🦅 *Golden Freedom 2086* · 🏎️ *OutRun Cyber 86* · 🥋 *Dojo Brawl 2.5D*\n' +
-          '🥋 *BJJ Arena* · 🚀 *Galactic Phoenix 88* · 👻 *Cyber Maze 82* · 🏎️ *Turbo Rush 84* · 🏁 *Apex GP 90*\n' +
-          '🛰️ *Búnker IA* · 📻 *F3nix Radio* · ⚡ *Trivia IA* · 🗞️ *¿Real o Chamuyo?* · 🏛️ *Al Mando* · 🌆 *Roof Runner* · ⚽ *Quórum* · 🛡️ *Escudo*\n\n' +
+          '🔥 ¡Bienvenido a *F3nix Hub* (21 apps en 1)!\n\n' +
+          '💎 *F3nix Blast 2.5D* · ⚔️ *Cyber Survivor 2099* · 🪐 *Cosmos Merge 2.5D* · ☕ *F3nix Empire 2.5D*\n' +
+          '🐍 *Viper Neo 2.5D* · 🦅 *Golden Freedom 2086* · 🏎️ *OutRun 86* · 🥋 *Dojo Brawl* · 👻 *Pac-Man 256*\n' +
+          '🛰️ *Búnker IA* · 📻 *F3nix Radio* · 🥋 *BJJ Arena* · 🚀 *Phoenix 88* · ⚡ *Trivia IA* y 7 apps más.\n\n' +
           '📢 Canal oficial: @f3nixtech\n' +
           '💬 Comunidad: @Comunidad_De_Trading_y_Holding\n\n' +
           '💡 *Tip:* En este chat privado también podés **reenviarme cualquier mensaje o link sospechoso** y *Escudo Chat* te dice al instante si es estafa. Usá /reto para lanzar desafíos en grupos.',
         parse_mode: 'Markdown',
         reply_markup: {
           inline_keyboard: [
-            [mkBtn('🚀 Abrir F3nix Hub (17 Apps)', '', '')],
-            [mkBtn('🐍 Viper Neo 2.5D', 'snake', '/?app=snake'), mkBtn('🦅 Golden Freedom 2086', 'freedom', '/?app=freedom')],
-            [mkBtn('🏎️ OutRun 86 (2.5D)', 'outrun', '/?app=outrun'), mkBtn('🥋 Dojo Brawl 2.5D', 'brawl', '/?app=brawl')],
+            [mkBtn('🚀 Abrir F3nix Hub (21 Apps)', '', '')],
+            [mkBtn('💎 F3nix Blast 2.5D', 'blast', '/?app=blast'), mkBtn('⚔️ Cyber Survivor', 'survivor', '/?app=survivor')],
+            [mkBtn('🪐 Cosmos Merge 2.5D', 'merge', '/?app=merge'), mkBtn('☕ F3nix Empire 2.5D', 'empire', '/?app=empire')],
             [mkBtn('🛰️ Búnker IA', 'bunker', '/?app=bunker'), mkBtn('📻 F3nix Radio', 'radio', '/?app=radio')],
           ],
         },
@@ -443,16 +447,16 @@ async function routeApiRequest(request, env = {}) {
         reply_markup: {
           inline_keyboard: [
             [
+              { text: '💎 F3nix Blast 2.5D', url: `https://t.me/${botUser}/${shortName}?startapp=blast` },
+              { text: '⚔️ Cyber Survivor', url: `https://t.me/${botUser}/${shortName}?startapp=survivor` },
+            ],
+            [
+              { text: '🪐 Cosmos Merge 2.5D', url: `https://t.me/${botUser}/${shortName}?startapp=merge` },
+              { text: '☕ F3nix Empire 2.5D', url: `https://t.me/${botUser}/${shortName}?startapp=empire` },
+            ],
+            [
               { text: '🐍 Viper Neo 2.5D', url: `https://t.me/${botUser}/${shortName}?startapp=snake` },
-              { text: '🦅 Golden Freedom 2086', url: `https://t.me/${botUser}/${shortName}?startapp=freedom` },
-            ],
-            [
-              { text: '🥋 BJJ Arena', url: `https://t.me/${botUser}/${shortName}?startapp=bjj` },
-              { text: '👻 Cyber Maze 82', url: `https://t.me/${botUser}/${shortName}?startapp=maze` },
-            ],
-            [
-              { text: '🏎️ Turbo Rush 84', url: `https://t.me/${botUser}/${shortName}?startapp=turbo` },
-              { text: '⚡ Trivia IA Hoy', url: `https://t.me/${botUser}/${shortName}?startapp=trivia` },
+              { text: '👻 Pac-Man 256', url: `https://t.me/${botUser}/${shortName}?startapp=maze` },
             ],
           ],
         },
@@ -2159,11 +2163,46 @@ async function routeApiRequest(request, env = {}) {
   }
 
   // ============================================================================
-  // 8G. CLÁSICOS ARCADE, 2.5D & TATAMI (PHOENIX, MAZE, BJJ, OUTRUN 86, DOJO BRAWL, FREEDOM, SNAKE)
+  // 8G. CLÁSICOS ARCADE, 2.5D, TATAMI Y PACK 4 HITS (11 JUEGOS UNIFICADOS)
   // ============================================================================
-  const arcadeTodayMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake)\/today$/);
+  const ARCADE_META = {
+    phoenix: { dict: PHOENIX_SHIPS, ownedKey: 'phoenixUnlocked', def: 'mk88', colSkin: 'phoenix_ship', colUnl: 'phoenix_unlocked', mission: 'daily_mission_runner' },
+    maze: { dict: MAZE_SKINS, ownedKey: 'mazeUnlocked', def: 'cyber', colSkin: 'maze_skin', colUnl: 'maze_unlocked', mission: 'daily_mission_trivia' },
+    bjj: { dict: BJJ_GIS, ownedKey: 'bjjUnlocked', def: 'classic_white', colSkin: 'bjj_gi', colUnl: 'bjj_unlocked', mission: 'daily_mission_trivia' },
+    brawl: { dict: BJJ_GIS, ownedKey: 'bjjUnlocked', def: 'classic_white', colSkin: 'bjj_gi', colUnl: 'bjj_unlocked', mission: 'daily_mission_trivia' },
+    outrun: { dict: OUTRUN_CARS, ownedKey: 'outrunUnlocked', def: 'testa86', colSkin: 'outrun_car', colUnl: 'outrun_unlocked', mission: 'daily_mission_runner' },
+    freedom: { dict: FREEDOM_HEROES, ownedKey: 'freedomUnlocked', def: 'lion', colSkin: 'freedom_hero', colUnl: 'freedom_unlocked', mission: 'daily_mission_runner' },
+    snake: { dict: SNAKE_SKINS, ownedKey: 'snakeUnlocked', def: 'emerald_cyber', colSkin: 'snake_skin', colUnl: 'snake_unlocked', mission: 'daily_mission_runner' },
+    blast: { dict: BLAST_SKINS, ownedKey: 'blastUnlocked', def: 'crystal', colSkin: 'blast_skin', colUnl: 'blast_unlocked', mission: 'daily_mission_trivia' },
+    survivor: { dict: SURVIVOR_SKINS, ownedKey: 'survivorUnlocked', def: 'vanguard', colSkin: 'survivor_skin', colUnl: 'survivor_unlocked', mission: 'daily_mission_runner' },
+    merge: { dict: MERGE_SKINS, ownedKey: 'mergeUnlocked', def: 'cosmos', colSkin: 'merge_skin', colUnl: 'merge_unlocked', mission: 'daily_mission_trivia' },
+    empire: { dict: EMPIRE_SKINS, ownedKey: 'empireUnlocked', def: 'cyber_cafe', colSkin: 'empire_skin', colUnl: 'empire_unlocked', mission: 'daily_mission_runner' },
+  };
+
+  if (method === 'POST' && path === '/api/arcade/empire/state') {
+    const body = await readJsonBody(request);
+    const raw = body?.state && typeof body.state === 'object' ? body.state : {};
+    const safeState = {
+      cash: Math.max(0, Math.min(999999999, Math.round(Number(raw.cash || 0)))),
+      totalEarned: Math.max(0, Math.min(999999999, Math.round(Number(raw.totalEarned || 0)))),
+      shopLevel: Math.max(1, Math.min(99, Math.round(Number(raw.shopLevel || 1)))),
+      robots: Math.max(0, Math.min(6, Math.round(Number(raw.robots || 0)))),
+      stations: Math.max(1, Math.min(4, Math.round(Number(raw.stations || 1)))),
+      speedLvl: Math.max(1, Math.min(10, Math.round(Number(raw.speedLvl || 1)))),
+      capacityLvl: Math.max(1, Math.min(10, Math.round(Number(raw.capacityLvl || 1)))),
+      priceLvl: Math.max(1, Math.min(10, Math.round(Number(raw.priceLvl || 1)))),
+      served: Math.max(0, Math.min(9999999, Math.round(Number(raw.served || 0)))),
+      lastSavedAt: Date.now(),
+    };
+    const updated = await store.updateUser(user.telegram_id, { empire_state: safeState });
+    Object.assign(user, updated || {});
+    return json({ ok: true, empireState: safeState, profile: formatPublicProfile(user) });
+  }
+
+  const arcadeTodayMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake|blast|survivor|merge|empire)\/today$/);
   if (method === 'GET' && arcadeTodayMatch) {
     const gameId = arcadeTodayMatch[1];
+    const meta = ARCADE_META[gameId];
     const dayKey = getTodayDateKey();
     const chatInstance = url.searchParams.get('chatInstance') || auth.chatInstance || null;
     const [leaderboard, groupLeaderboard] = await Promise.all([
@@ -2171,18 +2210,6 @@ async function routeApiRequest(request, env = {}) {
       chatInstance ? store.getArcadeLeaderboard(dayKey, gameId, 15, chatInstance) : Promise.resolve([]),
     ]);
     const myBest = leaderboard.find((r) => r.user_id === user.telegram_id) || null;
-    const catalog =
-      gameId === 'phoenix'
-        ? Object.values(PHOENIX_SHIPS)
-        : gameId === 'maze'
-          ? Object.values(MAZE_SKINS)
-          : gameId === 'outrun'
-            ? Object.values(OUTRUN_CARS)
-            : gameId === 'freedom'
-              ? Object.values(FREEDOM_HEROES)
-              : gameId === 'snake'
-                ? Object.values(SNAKE_SKINS)
-                : Object.values(BJJ_GIS);
     return json({
       ok: true,
       gameId,
@@ -2191,17 +2218,18 @@ async function routeApiRequest(request, env = {}) {
       groupLeaderboard,
       hasGroup: Boolean(chatInstance),
       myBest,
-      catalog,
+      catalog: Object.values(meta.dict),
       profile: formatPublicProfile(user),
     });
   }
 
-  const arcadeRunMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake)\/run$/);
+  const arcadeRunMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake|blast|survivor|merge|empire)\/run$/);
   if (method === 'POST' && arcadeRunMatch) {
     const gameId = arcadeRunMatch[1];
+    const meta = ARCADE_META[gameId];
     const body = await readJsonBody(request);
     const dayKey = getTodayDateKey();
-    const score = Math.max(0, Math.min(500000, Math.round(Number(body.score || 0))));
+    const score = Math.max(0, Math.min(5000000, Math.round(Number(body.score || 0))));
     const waveOrLevel = Math.max(1, Math.min(9999, Math.round(Number(body.waveOrLevel || 1))));
     const detail = safeSlice(body.detail || '', 48);
     const skinId = safeSlice(body.skinId || '', 24);
@@ -2225,16 +2253,12 @@ async function routeApiRequest(request, env = {}) {
 
     const coinsAward = score > 0 ? Math.max(15, Math.min(95, Math.round(score / 140))) : 0;
     const xpAward = Math.max(15, Math.min(180, Math.round(score / 100)));
-    const missionField =
-      gameId === 'phoenix' || gameId === 'outrun' || gameId === 'freedom' || gameId === 'snake'
-        ? 'daily_mission_runner'
-        : 'daily_mission_trivia';
     const userPatch = {
       coins: (user.coins ?? 50) + coinsAward,
       xp: (user.xp || 0) + xpAward,
       first_name: playerName,
       daily_mission_date: dayKey,
-      [missionField]: true,
+      [meta.mission]: true,
     };
     if (gameId === 'bjj' || gameId === 'brawl') {
       userPatch.bjj_xp = (user.bjj_xp || 0) + Math.max(30, Math.min(240, Math.round(score / 28)));
@@ -2258,51 +2282,16 @@ async function routeApiRequest(request, env = {}) {
     });
   }
 
-  const arcadeSkinMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake)\/skin$/);
+  const arcadeSkinMatch = path.match(/^\/api\/arcade\/(phoenix|maze|bjj|outrun|brawl|freedom|snake|blast|survivor|merge|empire)\/skin$/);
   if (method === 'POST' && arcadeSkinMatch) {
     const gameId = arcadeSkinMatch[1];
+    const meta = ARCADE_META[gameId];
     const body = await readJsonBody(request);
-    const dict =
-      gameId === 'phoenix'
-        ? PHOENIX_SHIPS
-        : gameId === 'maze'
-          ? MAZE_SKINS
-          : gameId === 'outrun'
-            ? OUTRUN_CARS
-            : gameId === 'freedom'
-              ? FREEDOM_HEROES
-              : gameId === 'snake'
-                ? SNAKE_SKINS
-                : BJJ_GIS;
-    const item = dict[body.skinId];
+    const item = meta.dict[body.skinId];
     if (!item) return json({ ok: false, error: 'Elemento no encontrado.' }, 404);
 
     const profile = formatPublicProfile(user);
-    const ownedList =
-      gameId === 'phoenix'
-        ? profile.phoenixUnlocked
-        : gameId === 'maze'
-          ? profile.mazeUnlocked
-          : gameId === 'outrun'
-            ? profile.outrunUnlocked
-            : gameId === 'freedom'
-              ? profile.freedomUnlocked
-              : gameId === 'snake'
-                ? profile.snakeUnlocked
-                : profile.bjjUnlocked;
-    const defaultItem =
-      gameId === 'phoenix'
-        ? 'mk88'
-        : gameId === 'maze'
-          ? 'cyber'
-          : gameId === 'outrun'
-            ? 'testa86'
-            : gameId === 'freedom'
-              ? 'lion'
-              : gameId === 'snake'
-                ? 'emerald_cyber'
-                : 'classic_white';
-    const unlocked = new Set(ownedList || [defaultItem]);
+    const unlocked = new Set(profile[meta.ownedKey] || [meta.def]);
     const refFree =
       Boolean(item.referralsFree) && (profile.referrals?.count || 0) >= Number(item.referralsFree);
     const alreadyOwned =
@@ -2317,18 +2306,11 @@ async function routeApiRequest(request, env = {}) {
     }
     unlocked.add(item.id);
 
-    const patch =
-      gameId === 'phoenix'
-        ? { coins: nextCoins, phoenix_ship: item.id, phoenix_unlocked: [...unlocked] }
-        : gameId === 'maze'
-          ? { coins: nextCoins, maze_skin: item.id, maze_unlocked: [...unlocked] }
-          : gameId === 'outrun'
-            ? { coins: nextCoins, outrun_car: item.id, outrun_unlocked: [...unlocked] }
-            : gameId === 'freedom'
-              ? { coins: nextCoins, freedom_hero: item.id, freedom_unlocked: [...unlocked] }
-              : gameId === 'snake'
-                ? { coins: nextCoins, snake_skin: item.id, snake_unlocked: [...unlocked] }
-                : { coins: nextCoins, bjj_gi: item.id, bjj_unlocked: [...unlocked] };
+    const patch = {
+      coins: nextCoins,
+      [meta.colSkin]: item.id,
+      [meta.colUnl]: [...unlocked],
+    };
 
     const updated = await store.updateUser(user.telegram_id, patch);
     Object.assign(user, updated || {});

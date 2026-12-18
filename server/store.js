@@ -438,6 +438,34 @@ export const SNAKE_SKINS = {
   },
 };
 
+export const BLAST_SKINS = {
+  crystal: { id: 'crystal', name: 'Cristal Neón', tag: 'Gratis', priceCoins: 0, proFree: true, accent: '#38BDF8', boardBg: '#0B1324' },
+  obsidian: { id: 'obsidian', name: 'Obsidiana Oro', tag: '200 ⚡', priceCoins: 200, proFree: true, accent: '#FACC15', boardBg: '#161108' },
+  jade: { id: 'jade', name: 'Jade Imperial', tag: '350 ⚡', priceCoins: 350, proFree: true, accent: '#34D399', boardBg: '#071B15' },
+  solar_pro: { id: 'solar_pro', name: 'Forja Fénix PRO', tag: '600 ⚡ · PRO', priceCoins: 600, proFree: true, accent: '#F97316', boardBg: '#1E0B14' },
+};
+
+export const SURVIVOR_SKINS = {
+  vanguard: { id: 'vanguard', name: 'Vanguardia 99', tag: 'Gratis', priceCoins: 0, proFree: true, color: '#38BDF8', hp: 100, speed: 1.0 },
+  volt: { id: 'volt', name: 'Voltio Dash', tag: '200 ⚡ · +12% Vel', priceCoins: 200, proFree: true, color: '#FACC15', hp: 95, speed: 1.12 },
+  pyro: { id: 'pyro', name: 'Pyro Titan', tag: '380 ⚡ · 130 HP', priceCoins: 380, proFree: true, color: '#F97316', hp: 130, speed: 0.96 },
+  fenix_prime: { id: 'fenix_prime', name: 'Fénix Prime PRO', tag: '700 ⚡ · PRO', priceCoins: 700, proFree: true, color: '#E879F9', hp: 120, speed: 1.1 },
+};
+
+export const MERGE_SKINS = {
+  cosmos: { id: 'cosmos', name: 'Planetas 2.5D', tag: 'Gratis', priceCoins: 0, proFree: true, accent: '#A855F7' },
+  crystals: { id: 'crystals', name: 'Gemas Alquimia', tag: '200 ⚡', priceCoins: 200, proFree: true, accent: '#22D3EE' },
+  crypto: { id: 'crypto', name: 'Monedas Cripto', tag: '350 ⚡', priceCoins: 350, proFree: true, accent: '#FACC15' },
+  fenix_solar: { id: 'fenix_solar', name: 'Supernova PRO', tag: '650 ⚡ · PRO', priceCoins: 650, proFree: true, accent: '#F97316' },
+};
+
+export const EMPIRE_SKINS = {
+  cyber_cafe: { id: 'cyber_cafe', name: 'Café & Parrilla', tag: 'Gratis', priceCoins: 0, proFree: true, accent: '#F59E0B' },
+  neon_bistro: { id: 'neon_bistro', name: 'Bistró Tokio 86', tag: '220 ⚡', priceCoins: 220, proFree: true, accent: '#EC4899' },
+  space_hub: { id: 'space_hub', name: 'Estación Orbital', tag: '400 ⚡', priceCoins: 400, proFree: true, accent: '#38BDF8' },
+  gold_palace: { id: 'gold_palace', name: 'Imperio Fénix PRO', tag: '750 ⚡ · PRO', priceCoins: 750, proFree: true, accent: '#FACC15' },
+};
+
 export const CHECKIN_REWARDS = [
   { day: 1, coins: 30, label: '+30 ⚡' },
   { day: 2, coins: 50, label: '+50 ⚡' },
@@ -646,11 +674,34 @@ export function formatPublicProfile(user) {
     snakeSkin: user.snake_skin || 'emerald_cyber',
     snakeUnlocked: (() => {
       const base = new Set(Array.isArray(user.snake_unlocked) ? user.snake_unlocked : ['emerald_cyber']);
-      if (isPro) {
-        Object.keys(SNAKE_SKINS).forEach((k) => base.add(k));
-      }
+      if (isPro) Object.keys(SNAKE_SKINS).forEach((k) => base.add(k));
       return [...base];
     })(),
+    blastSkin: user.blast_skin || 'crystal',
+    blastUnlocked: (() => {
+      const base = new Set(Array.isArray(user.blast_unlocked) ? user.blast_unlocked : ['crystal']);
+      if (isPro) Object.keys(BLAST_SKINS).forEach((k) => base.add(k));
+      return [...base];
+    })(),
+    survivorSkin: user.survivor_skin || 'vanguard',
+    survivorUnlocked: (() => {
+      const base = new Set(Array.isArray(user.survivor_unlocked) ? user.survivor_unlocked : ['vanguard']);
+      if (isPro) Object.keys(SURVIVOR_SKINS).forEach((k) => base.add(k));
+      return [...base];
+    })(),
+    mergeSkin: user.merge_skin || 'cosmos',
+    mergeUnlocked: (() => {
+      const base = new Set(Array.isArray(user.merge_unlocked) ? user.merge_unlocked : ['cosmos']);
+      if (isPro) Object.keys(MERGE_SKINS).forEach((k) => base.add(k));
+      return [...base];
+    })(),
+    empireSkin: user.empire_skin || 'cyber_cafe',
+    empireUnlocked: (() => {
+      const base = new Set(Array.isArray(user.empire_unlocked) ? user.empire_unlocked : ['cyber_cafe']);
+      if (isPro) Object.keys(EMPIRE_SKINS).forEach((k) => base.add(k));
+      return [...base];
+    })(),
+    empireState: user.empire_state && typeof user.empire_state === 'object' ? user.empire_state : {},
     titleBadge: user.title_badge || (isPro ? 'F3nix PRO' : null),
   };
 }

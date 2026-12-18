@@ -435,7 +435,7 @@ export function mountOutrunApp(container, ctx) {
         !ctx.state.profile?.isPro
           ? renderProBannerHtml({
               headline: 'Fénix 86 PRO (390 km/h) · Sin anuncios',
-              perk: 'Todos los bólidos desbloqueados y cero anuncios en las 17 apps.',
+              perk: 'Todos los bólidos desbloqueados y cero anuncios en las 21 apps.',
             })
           : ''
       }
